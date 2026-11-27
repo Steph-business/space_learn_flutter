@@ -6,7 +6,8 @@ import 'package:space_learn_flutter/core/themes/app_dimensions.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:space_learn_flutter/core/space_learn/data/model/book_model.dart';
 import 'package:iconsax/iconsax.dart';
-import 'package:space_learn_flutter/core/space_learn/data/dataServices/bookService.dart';
+import '../../../data/dataServices/bookService.dart';
+import '../../../data/dataServices/editorial_service.dart';
 import 'reading_page.dart';
 import 'package:space_learn_flutter/core/services/session_service.dart';
 import 'package:space_learn_flutter/core/space_learn/pages/principales/auth/login.dart';
@@ -255,6 +256,7 @@ class _BookDetailPageState extends State<BookDetailPage> {
       _readingProgress = widget.book.progressions!.first;
     }
     _loadFullBookDetails();
+    _chargerLeParcoursEditorial();
     _loadRelatedBooks();
     _checkFavoriteStatus();
     _loadReviews();
@@ -806,6 +808,80 @@ class _BookDetailPageState extends State<BookDetailPage> {
   /// son résumé — et que tous les abonnés recevaient « Nouveau livre publié ».
   /// Ce formulaire ne touche plus au statut (ajouter_livre_page.dart) : le
   /// geste vit ici, sous un libellé que l'auteur lit avant d'appuyer.
+  /// LA RÈGLE DE RELECTURE, ET OÙ EN EST CET OUVRAGE.
+  ///
+  /// Deux lectures, et aucune n'est devinée : la règle vient de la route
+  /// publique des règles de publication, le dossier de la liste des ouvrages
+  /// de l'auteur. Déduire la première de la seconde — « il y a un dossier,
+  /// donc la relecture est active » — serait faux : tous les ouvrages en ont
+  /// un désormais, y compris quand la publication directe reste permise.
+  ///
+  /// UN ÉCHEC NE CHANGE RIEN : l'écran garde le menu d'avant, et le serveur
+  /// refusera en expliquant si la règle est active. L'inverse aurait privé
+  /// l'auteur de la mise en vente dès qu'une requête échoue.
+  bool _relectureObligatoire = false;
+  DossierEditorial? _dossierEditorial;
+
+  Future<void> _chargerLeParcoursEditorial() async {
+    final service = EditorialService();
+
+    final obligatoire = await service.relectureObligatoire();
+    if (!mounted) return;
+    setState(() => _relectureObligatoire = obligatoire);
+
+    try {
+      final token = await TokenStorage.getToken();
+      if (token == null || !mounted) return;
+      final par = await service.mesDossiers(token);
+      if (!mounted) return;
+      setState(() => _dossierEditorial = par[widget.book.id]);
+    } catch (_) {
+      // Silence volontaire : l'auteur n'a rien demandé, et un ouvrage dont on
+      // ignore l'état éditorial s'affiche comme avant.
+    }
+  }
+
+  /// SOUMETTRE À RELECTURE — le seul geste éditorial de l'auteur.
+  ///
+  /// On annonce la CONSÉQUENCE, et la phrase vient du serveur : « c'est
+  /// enregistré » ne dirait pas qu'il n'a plus rien à faire, et c'est
+  /// précisément ce qu'il veut savoir.
+  Future<void> _soumettreALaRelecture(
+    BuildContext context,
+    BookModel book,
+  ) async {
+    try {
+      final token = await TokenStorage.getToken();
+      if (!context.mounted) return;
+      if (token == null) {
+        AppNotifications.showSnackBar(
+          context,
+          message: "Votre session a expiré. Reconnectez-vous pour soumettre.",
+          isError: true,
+        );
+        return;
+      }
+
+      final phrase = await EditorialService().soumettre(book.id, token);
+      if (!mounted) return;
+      AppNotifications.showSnackBar(context, message: phrase, isSuccess: true);
+
+      // On relit le dossier plutôt qu'un setState à vide : le menu se décide
+      // sur son état, qui vient de changer côté serveur.
+      await _chargerLeParcoursEditorial();
+    } catch (e) {
+      if (!mounted) return;
+      AppNotifications.showSnackBar(
+        context,
+        message: messageLisible(
+          e,
+          repli: "Cet ouvrage n'a pas pu être soumis à relecture.",
+        ),
+        isError: true,
+      );
+    }
+  }
+
   Future<void> _publierLivre(BuildContext context, BookModel book) async {
     try {
       final token = await TokenStorage.getToken();
@@ -1161,6 +1237,9 @@ class _BookDetailPageState extends State<BookDetailPage> {
                   case 'publish':
                     await _publierLivre(context, book);
                     break;
+                  case 'soumettre':
+                    await _soumettreALaRelecture(context, book);
+                    break;
                   case 'retirer':
                     await _retirerDeLaVente(context, book);
                     break;
@@ -1227,7 +1306,36 @@ class _BookDetailPageState extends State<BookDetailPage> {
                       ],
                     ),
                   ),
-                  if (!isPublished)
+                  // LA RELECTURE EST ACTIVE : le serveur refuserait la mise
+                  // en vente directe. Le menu le dit AVANT que l'auteur
+                  // n'appuie, et nomme le geste qui marche.
+                  if (!isPublished && _relectureObligatoire)
+                    PopupMenuItem(
+                      value: 'soumettre',
+                      height: 40,
+                      enabled: _dossierEditorial?.dejaEnRelecture != true,
+                      child: Row(
+                        children: [
+                          Icon(
+                            Icons.rate_review_outlined,
+                            color: AppColors.accentInk,
+                            size: 18,
+                          ),
+                          const SizedBox(width: 12),
+                          Text(
+                            _dossierEditorial?.dejaEnRelecture == true
+                                ? 'En relecture'
+                                : 'Soumettre à relecture',
+                            style: GoogleFonts.poppins(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w500,
+                              color: AppColors.accentInk,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  if (!isPublished && !_relectureObligatoire)
                     PopupMenuItem(
                       value: 'publish',
                       height: 40,
