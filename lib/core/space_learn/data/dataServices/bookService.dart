@@ -7,6 +7,23 @@ import '../../../utils/api_routes.dart';
 import '../model/book_model.dart';
 import 'package:space_learn_flutter/core/utils/message_erreur.dart';
 
+/// Le serveur dit que ce livre n'existe plus. Ce n'est PAS une panne.
+///
+/// La distinction porte tout : un appel qui échoue laisse un doute — on
+/// garde ce qu'on affichait, on propose de réessayer —, tandis qu'un 404 est
+/// une réponse, et une réponse définitive. Sans ce type, la fiche d'un
+/// ouvrage retiré du catalogue continuait de s'afficher avec ses boutons de
+/// lecture, servie par la copie que l'écran précédent lui avait passée.
+class LivreIntrouvableException implements Exception {
+  final String message;
+  const LivreIntrouvableException([
+    this.message = "Ce livre n'est plus disponible.",
+  ]);
+
+  @override
+  String toString() => message;
+}
+
 class BookService {
   final http.Client client;
 
@@ -100,9 +117,7 @@ class BookService {
       parametres['q'] = recherche.trim();
     }
 
-    final uri = Uri.parse(
-      ApiRoutes.books,
-    ).replace(queryParameters: parametres);
+    final uri = Uri.parse(ApiRoutes.books).replace(queryParameters: parametres);
 
     final headers = <String, String>{};
     if (authToken != null && authToken.isNotEmpty) {
@@ -141,7 +156,10 @@ class BookService {
     }
 
     throw Exception(
-      messageDeLaReponse(response, repli: 'Impossible de charger le catalogue.'),
+      messageDeLaReponse(
+        response,
+        repli: 'Impossible de charger le catalogue.',
+      ),
     );
   }
 
@@ -292,11 +310,17 @@ class BookService {
     if (response.statusCode == 200) {
       final Map<String, dynamic> responseData = jsonDecode(response.body);
       return BookModel.fromJson(responseData['data'] ?? responseData);
-    } else {
-      throw Exception(
-        messageDeLaReponse(response, repli: "Ce livre est introuvable."),
-      );
     }
+
+    // Le serveur répond « Livre not found » : du jargon, et en anglais. On ne
+    // le relaie pas, on le traduit en un état que l'écran sait montrer.
+    if (response.statusCode == 404) {
+      throw const LivreIntrouvableException();
+    }
+
+    throw Exception(
+      messageDeLaReponse(response, repli: "Ce livre est introuvable."),
+    );
   }
 
   Future<BookModel> updateBook(
@@ -344,7 +368,7 @@ class BookService {
       403 => "Vous n'êtes pas l'auteur de ce livre.",
       404 => 'Livre introuvable.',
       503 => 'Service momentanément indisponible. Réessayez dans un instant.',
-      _ => '$repli (${reponse.statusCode})',
+      _ => repli,
     };
   }
 

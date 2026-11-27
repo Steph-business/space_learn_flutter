@@ -174,24 +174,36 @@ class LivreCard extends StatelessWidget {
                     const SizedBox(height: 6),
                     Row(
                       children: [
+                        // UN SEUL « GRATUIT » PAR VIGNETTE.
+                        //
+                        // La pastille du haut le dit déjà, en capitales et sur
+                        // fond d'accent ; cette ligne le répétait trois
+                        // centimètres plus bas, dans une autre couleur. Deux
+                        // fois le même mot sur une vignette de 160 pixels, ce
+                        // n'est pas une insistance, c'est du bruit.
+                        //
+                        // L'emplacement reste occupé par `Expanded` : la note
+                        // du livre garde sa place à droite, et les vignettes
+                        // gratuites et payantes gardent la même géométrie.
                         Expanded(
-                          child: Text(
-                            _estGratuit
-                                ? "Gratuit"
-                                : LivreCard.formatPrix(book.prix),
-                            style: GoogleFonts.poppins(
-                              fontWeight: FontWeight.w800,
-                              fontSize: 13,
-                              color: _estGratuit
-                                  ? const Color(0xFF4CAF50)
-                                  : const Color(0xFFFFD700),
-                              shadows: const [
-                                Shadow(color: Colors.black87, blurRadius: 4),
-                              ],
-                            ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
+                          child: _estGratuit
+                              ? const SizedBox.shrink()
+                              : Text(
+                                  LivreCard.formatPrix(book.prix),
+                                  style: GoogleFonts.poppins(
+                                    fontWeight: FontWeight.w800,
+                                    fontSize: 13,
+                                    color: const Color(0xFFFFD700),
+                                    shadows: const [
+                                      Shadow(
+                                        color: Colors.black87,
+                                        blurRadius: 4,
+                                      ),
+                                    ],
+                                  ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
                         ),
                         // La moyenne du livre, telle que le serveur la rend.
                         // Absente ou nulle, on n'affiche rien : « 0,0 » se

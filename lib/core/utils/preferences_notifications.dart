@@ -80,6 +80,11 @@ class PreferencesNotifications {
   /// n'apprendrait plus qu'on a touché à sa destination de paiement, ni que son
   /// virement n'a pas abouti. Le défaut « accepté » de [doitAfficher] les
   /// couvre, et c'est exactement ce qu'on veut.
+  ///
+  /// Même règle pour les remboursements (modules/remboursement) :
+  /// `remboursement`, `remboursement_refuse`, `remboursement_effectue`,
+  /// `remboursement_echec` côté acheteur, `auteur_vente_remboursee` côté
+  /// auteur. Ils disent qu'une somme a bougé — ou pas — et ne se coupent pas.
   static const Map<String, String> _cleParType = {
     'rappel_lecture': cleRappelsLecture,
     'communaute': cleCommunaute,

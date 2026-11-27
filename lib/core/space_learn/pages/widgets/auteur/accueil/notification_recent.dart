@@ -35,6 +35,19 @@ String libelleTypeNotification(String type) {
     // « PAIEMENT ECHOUE », sans accents.
     case 'paiement_echoue':
       return 'PAIEMENT ÉCHOUÉ';
+    // Les remboursements (space_learn_livres, modules/remboursement). Même
+    // défaut que les avis d'argent de l'auteur sans ces cas : le repli les
+    // écrivait « REMBOURSEMENT EFFECTUE », sans accents.
+    case 'remboursement':
+      return 'REMBOURSEMENT';
+    case 'remboursement_effectue':
+      return 'REMBOURSEMENT EFFECTUÉ';
+    case 'remboursement_refuse':
+      return 'REMBOURSEMENT REFUSÉ';
+    case 'remboursement_echec':
+      return 'VERSEMENT À RENOUVELER';
+    case 'auteur_vente_remboursee':
+      return 'VENTE REMBOURSÉE';
     // Les trois avis d'ARGENT de l'auteur (space_learn_livres,
     // modules/reversement/service.go). Sans ces cas ils tombaient dans le repli
     // et s'affichaient « AUTEUR RETRAIT », « AUTEUR COORDONNEES »,
@@ -90,7 +103,8 @@ IconData iconeDuTypeDeNotification(String type) {
   if (t.contains('payment') ||
       t.contains('paiement') ||
       t.contains('vente') ||
-      t.contains('achat')) {
+      t.contains('achat') ||
+      t.contains('rembours')) {
     return Iconsax.wallet_3;
   }
   if (t.contains('review') || t.contains('avis')) {
@@ -136,7 +150,13 @@ bool notificationEstUnEchec(String t) =>
 /// rien n'a rate, un enregistrement a abouti. C'est un fait a verifier. D'ou
 /// un test separe, teste AVANT le cas general du portefeuille pour la meme
 /// raison d'ordre que l'echec.
-bool notificationEstUneAlerte(String t) => t.contains('coordonnees');
+///
+/// Une vente REMBOURSÉE en est une aussi : elle annonce qu'on retire de
+/// l'argent au solde de l'auteur. Son nom contient « vente » — sans ce test,
+/// passé avant le cas du portefeuille, elle héritait du vert de « votre
+/// livre a été acheté ».
+bool notificationEstUneAlerte(String t) =>
+    t.contains('coordonnees') || t.contains('vente_remboursee');
 
 Color couleurDuTypeDeNotification(String type) {
   final t = type.toLowerCase();
@@ -158,7 +178,8 @@ Color couleurDuTypeDeNotification(String type) {
   if (t.contains('payment') ||
       t.contains('paiement') ||
       t.contains('vente') ||
-      t.contains('achat')) {
+      t.contains('achat') ||
+      t == 'remboursement_effectue') {
     return AppColors.success;
   }
   if (t.contains('review') || t.contains('avis')) {

@@ -51,5 +51,22 @@
 		</array>
 		<key>UIStatusBarHidden</key>
 		<false/>
+		<!-- Schéma applicatif « spacelearn://book/<id> », pendant exact de celui
+	     déclaré dans AndroidManifest.xml. Il ne remplace pas les liens
+	     universels https (voir Runner.entitlements) : il les double, pour le
+	     développement et pour le cas où la vérification du domaine échoue. -->
+		<key>CFBundleURLTypes</key>
+		<array>
+			<dict>
+				<key>CFBundleTypeRole</key>
+				<string>Editor</string>
+				<key>CFBundleURLName</key>
+				<string>$(PRODUCT_BUNDLE_IDENTIFIER)</string>
+				<key>CFBundleURLSchemes</key>
+				<array>
+					<string>spacelearn</string>
+				</array>
+			</dict>
+		</array>
 	</dict>
 </plist>

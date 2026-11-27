@@ -133,6 +133,25 @@ class TtsService extends ChangeNotifier {
   String? get nomVoix => _nomVoix;
   List<Map<String, String>> get voixDisponibles => _voixDisponibles;
   bool get voixFrancaiseDisponible => _etatVoix == EtatVoix.ok;
+
+  /// La voix retenue passe-t-elle par les serveurs du moteur ?
+  ///
+  /// Elle lit très bien, mais seulement en ligne. C'est à dire au lecteur
+  /// quand la lecture se tait sans raison apparente — pas à cacher, et pas une
+  /// raison de refuser de lire.
+  bool _voixEnLigne = false;
+  bool get voixExigeLeReseau => _voixEnLigne;
+
+  /// Où installer une voix française, dans les mots du système en face.
+  ///
+  /// La phrase citait le chemin d'Android à tout le monde ; l'application se
+  /// déploie aussi sur iPhone, où ce menu n'existe pas — on y cherchait donc
+  /// un réglage introuvable.
+  static String get conseilInstallationVoix => Platform.isIOS
+      ? "Aucune voix française installée. Ajoutez-en une dans "
+            "Réglages › Accessibilité › Contenu énoncé › Voix."
+      : "Aucune voix française installée. Ajoutez-en une dans "
+            "Paramètres › Accessibilité › Synthèse vocale.";
   double get vitesseMax => _vitesseMax;
 
   /// Avancement dans le texte en cours, de 0 à 1.
@@ -265,18 +284,22 @@ class TtsService extends ChangeNotifier {
         return;
       }
 
-      final voix = (brut as List)
-          .whereType<Map>()
-          .map((v) => v.map((k, val) => MapEntry('$k', '$val')))
-          .where(_estFrancaiseEtInstallee)
-          .toList();
+      final voix = voixFrancaisesUtilisables(
+        (brut as List)
+            .whereType<Map>()
+            .map((v) => v.map((k, val) => MapEntry('$k', '$val')))
+            .toList(),
+      );
 
       if (voix.isEmpty) {
-        _etatVoix = EtatVoix.absente;
+        // Aucune voix nommée : il reste à demander la LANGUE. Voir
+        // [_langueFrancaiseAppliquee].
+        _etatVoix = await _langueFrancaiseAppliquee()
+            ? EtatVoix.ok
+            : EtatVoix.absente;
         return;
       }
 
-      voix.sort(_meilleureEnPremier);
       _voixDisponibles = voix;
 
       // Le choix du lecteur l'emporte sur le classement, s'il tient encore :
@@ -290,11 +313,43 @@ class TtsService extends ChangeNotifier {
 
       _etatVoix = await _appliquerVoix(choisie)
           ? EtatVoix.ok
+          : await _langueFrancaiseAppliquee()
+          ? EtatVoix.ok
           : EtatVoix.absente;
     } catch (e) {
       debugPrint("Résolution de la voix française impossible : $e");
       _etatVoix = EtatVoix.moteurIndisponible;
     }
+  }
+
+  /// Dernier recours : demander la LANGUE au moteur, sans nommer de voix.
+  ///
+  /// POURQUOI CE FILET EXISTE. La résolution choisit une voix dans la liste
+  /// que rend `getVoices`. Cette liste ment sur certains appareils : elle
+  /// arrive vide, incomplète, ou nomme des voix que `setVoice` refuse. On
+  /// concluait alors « aucune voix française », alors que le moteur sait
+  /// parfaitement parler français dès qu'on le lui demande par la langue.
+  ///
+  /// `setLanguage` rend 1 quand la langue est en place, 0 quand elle manque —
+  /// et dans ce dernier cas il ne touche à rien, ce qui est exactement
+  /// l'information cherchée. On essaie la France, puis le Canada, puis le
+  /// français sans pays.
+  Future<bool> _langueFrancaiseAppliquee() async {
+    for (final langue in const ['fr-FR', 'fr-CA', 'fr']) {
+      try {
+        final retenu = await _flutterTts.setLanguage(langue);
+        if (retenu == 1) {
+          _language = langue;
+          _nomVoix = null;
+          _voixEnLigne = false;
+          debugPrint('Voix française obtenue par la langue : $langue');
+          return true;
+        }
+      } catch (e) {
+        debugPrint('Langue $langue refusée : $e');
+      }
+    }
+    return false;
   }
 
   static const String _cleVoix = 'tts_voix_choisie';
@@ -307,6 +362,7 @@ class TtsService extends ChangeNotifier {
     if (retenu != 1) return false;
     _nomVoix = voix['name'];
     _language = voix['locale'] ?? 'fr-FR';
+    _voixEnLigne = voix['network_required'] == '1';
     return true;
   }
 
@@ -358,34 +414,6 @@ class TtsService extends ChangeNotifier {
     notifyListeners();
   }
 
-  bool _estFrancaiseEtInstallee(Map<String, String> v) {
-    final locale = (v['locale'] ?? '').toLowerCase();
-    if (!locale.startsWith('fr')) return false;
-    // Une voix qui exige le réseau ne sert pas un lecteur hors couverture.
-    if (v['network_required'] == '1') return false;
-    final traits = (v['features'] ?? '').split('\t');
-    if (traits.contains('notInstalled')) return false;
-    return true;
-  }
-
-  /// Meilleure qualité d'abord, puis le français de France.
-  int _meilleureEnPremier(Map<String, String> a, Map<String, String> b) {
-    const rangs = {
-      'very high': 0,
-      'high': 1,
-      'normal': 2,
-      'low': 3,
-      'very low': 4,
-    };
-    final qa = rangs[(a['quality'] ?? '').toLowerCase()] ?? 2;
-    final qb = rangs[(b['quality'] ?? '').toLowerCase()] ?? 2;
-    if (qa != qb) return qa.compareTo(qb);
-
-    final fa = (a['locale'] ?? '').toLowerCase().startsWith('fr-fr') ? 0 : 1;
-    final fb = (b['locale'] ?? '').toLowerCase().startsWith('fr-fr') ? 0 : 1;
-    return fa.compareTo(fb);
-  }
-
   /// Lit un texte, du début.
   ///
   /// Le texte est découpé, puis dit segment par segment. Un `stop()` explicite
@@ -395,6 +423,22 @@ class TtsService extends ChangeNotifier {
   Future<void> speak(String text, {bool apercu = false}) async {
     if (text.trim().isEmpty) return;
     if (_etatVoix == EtatVoix.moteurIndisponible) return;
+
+    // DU FRANÇAIS LU PAR UNE VOIX ANGLAISE N'EST PAS UNE LECTURE.
+    //
+    // Ce garde-fou manquait, et seuls deux écrans sur trois le posaient
+    // eux-mêmes : la bibliothèque, elle, appelait `speak` sans rien
+    // vérifier. Quand la voix française n'avait pas pu être mise en place, le
+    // moteur disait le texte avec sa voix par défaut — « Le Chant des
+    // Lagunes » prononcé à l'anglaise, mot à mot, inécoutable. Mieux vaut se
+    // taire et le dire : l'appelant lit [etatVoix] et affiche le remède.
+    if (_etatVoix == EtatVoix.absente) {
+      debugPrint(
+        'Lecture refusée : aucune voix française en place — '
+        'le texte ne sera pas dit avec une voix étrangère.',
+      );
+      return;
+    }
 
     await stop();
     _apercu = apercu;
@@ -577,4 +621,63 @@ class TtsService extends ChangeNotifier {
     }
     notifyListeners();
   }
+}
+
+/// Les voix françaises que cet appareil peut réellement prononcer, la
+/// meilleure d'abord.
+///
+/// POURQUOI UNE VOIX « EN LIGNE » COMPTE QUAND MÊME. Ce tri rejetait toute
+/// voix dont `network_required` vaut 1, au motif qu'elle ne sert pas un
+/// lecteur hors couverture. Or sur beaucoup de téléphones Android, Google
+/// n'en installe pas d'autres : le français y est parfaitement disponible,
+/// mais l'application répondait « aucune voix française installée » et
+/// refusait de lire, même avec une connexion. Le remède était introuvable,
+/// puisqu'il n'y avait rien à installer.
+///
+/// Elles sont donc retenues, mais EN DERNIER : une voix hors connexion passe
+/// devant, fût-elle de moindre qualité, parce qu'elle lit partout. Le service
+/// dit ensuite par [TtsService.voixExigeLeReseau] ce qu'il a trouvé.
+///
+/// Reste exclu ce qui ne peut pas parler : une autre langue, et une voix
+/// annoncée dont les données ne sont pas téléchargées (`notInstalled`).
+@visibleForTesting
+List<Map<String, String>> voixFrancaisesUtilisables(
+  List<Map<String, String>> brutes,
+) {
+  const sansDonnees = 'notInstalled';
+  const rangsQualite = {
+    'very high': 0,
+    'high': 1,
+    'normal': 2,
+    'low': 3,
+    'very low': 4,
+  };
+
+  bool francaise(Map<String, String> v) =>
+      (v['locale'] ?? '').toLowerCase().startsWith('fr');
+
+  /// Le greffon joint les traits par une tabulation (FlutterTtsPlugin.kt).
+  bool telechargee(Map<String, String> v) => !(v['features'] ?? '')
+      .split(String.fromCharCode(9))
+      .contains(sansDonnees);
+
+  int reseau(Map<String, String> v) => v['network_required'] == '1' ? 1 : 0;
+
+  int qualite(Map<String, String> v) =>
+      rangsQualite[(v['quality'] ?? '').toLowerCase()] ?? 2;
+
+  int france(Map<String, String> v) =>
+      (v['locale'] ?? '').toLowerCase().startsWith('fr-fr') ? 0 : 1;
+
+  final retenues = brutes.where((v) => francaise(v) && telechargee(v)).toList();
+
+  retenues.sort((a, b) {
+    final r = reseau(a).compareTo(reseau(b));
+    if (r != 0) return r;
+    final q = qualite(a).compareTo(qualite(b));
+    if (q != 0) return q;
+    return france(a).compareTo(france(b));
+  });
+
+  return retenues;
 }

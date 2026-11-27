@@ -155,6 +155,28 @@ class LectureAudioLivre extends ChangeNotifier {
     notifyListeners();
 
     try {
+      // LA VOIX D'ABORD, avant de télécharger un livre pour rien.
+      //
+      // `TtsService.speak` refuse de dire du français avec une voix
+      // étrangère — à juste titre : le texte y devient inécoutable. Mais un
+      // refus muet laissait ce lecteur sur « Préparation… » sans fin, le
+      // bandeau d'écoute affiché et aucun son. On vérifie donc ici, et l'on
+      // dit la raison avec le remède, comme pour les autres échecs.
+      if (!_tts.voixFrancaiseDisponible) {
+        // Une voix installée depuis le dernier démarrage ne sera vue qu'après
+        // un nouvel examen : on le fait avant de renoncer.
+        await _tts.reexaminerLesVoix();
+      }
+      if (!_tts.voixFrancaiseDisponible) {
+        _echouer(
+          _tts.etatVoix == EtatVoix.moteurIndisponible
+              ? "Cet appareil n'a pas de moteur de synthèse vocale : la "
+                    "lecture à voix haute ne peut pas fonctionner."
+              : TtsService.conseilInstallationVoix,
+        );
+        return;
+      }
+
       final octets = await _recupererLeFichier(livre);
       if (octets == null) {
         _echouer("Ce livre n'a pas pu être ouvert.");

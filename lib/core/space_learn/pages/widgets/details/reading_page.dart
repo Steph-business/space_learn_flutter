@@ -24,10 +24,8 @@ import 'package:space_learn_flutter/core/space_learn/data/dataServices/partageSe
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../../data/dataServices/readingSettingsService.dart';
 import '../../../data/dataServices/reading_time_storage.dart';
-import '../../../data/dataServices/paymentService.dart';
-import '../../../data/dataServices/authServices.dart';
+import 'package:space_learn_flutter/core/utils/acquisition.dart';
 import 'package:space_learn_flutter/core/space_learn/data/dataServices/bookService.dart';
-import 'package:space_learn_flutter/core/space_learn/pages/principales/cinetpay_webview_page.dart';
 import 'package:space_learn_flutter/core/services/lecture_audio_handler.dart';
 import 'package:space_learn_flutter/core/utils/message_erreur.dart';
 import 'package:space_learn_flutter/core/services/lecture_audio_livre.dart';
@@ -984,7 +982,7 @@ class _ReadingPageState extends State<ReadingPage> with WidgetsBindingObserver {
                   child: ElevatedButton(
                     onPressed: () {
                       Navigator.pop(context);
-                      _lancerPaiementDepuisExtrait();
+                      _obtenirLOuvrage();
                     },
                     style: ElevatedButton.styleFrom(
                       backgroundColor: AppColors.primary,
@@ -1027,398 +1025,18 @@ class _ReadingPageState extends State<ReadingPage> with WidgetsBindingObserver {
     );
   }
 
-  Future<void> _lancerPaiementDepuisExtrait() async {
+  /// Même règle que sur la fiche du livre : on dit où s'obtient l'ouvrage,
+  /// on ne l'encaisse plus. Voir `direOuObtenirLOuvrage`.
+  Future<void> _obtenirLOuvrage() async {
     final rawPrix = widget.book['prix'];
     final double amount = (rawPrix is num)
         ? rawPrix.toDouble()
         : double.tryParse(rawPrix?.toString() ?? '0') ?? 0.0;
 
+    // Un extrait d'ouvrage gratuit n'a rien à faire acquérir.
     if (amount <= 0) return;
-
-    try {
-      final token = await TokenStorage.getToken();
-      if (token == null) {
-        if (mounted) {
-          AppNotifications.showSnackBar(
-            context,
-            message: "Veuillez vous connecter pour acheter ce livre",
-            isError: true,
-          );
-        }
-        return;
-      }
-
-      final user = await AuthService().getUser(token);
-      final paymentService = PaymentService();
-      final livreId = widget.book['id']?.toString() ?? '';
-
-      // L'identifiant du COMPTE, avec un repli sur le stockage local.
-      //
-      // Il commande deux choses : la garde anti-double-débit, qui n'a plus de
-      // trace locale à opposer sans lui, et la clé sous laquelle la
-      // transaction est mémorisée — `memoriser` refuse une clé vide, et sans
-      // elle la fiche du livre ouvrirait une seconde transaction.
-      //
-      // CE QUE CE REPLI COUVRE, exactement : un profil rendu SANS identifiant
-      // (charge utile inattendue). Il ne couvre PAS la panne réseau, contrairement
-      // à ce que disait ce commentaire : `AuthService.getUser` ne rend jamais
-      // null (authServices.dart) — soit un modèle, soit une exception —, et une
-      // coupure fait lever `client.get` avant même l'affectation ci-dessus.
-      // Ce cas-là part donc au `catch` de fin de méthode et le paiement est
-      // ABANDONNÉ. C'est délibéré : ouvrir une transaction CinetPay avec le nom
-      // et l'adresse de repli (« Lecteur SpaceLearn », « client@spacelearn.com »)
-      // rendrait le reçu du lecteur irréconciliable. Le message affiché dit la
-      // panne — il ne prétend pas que le livre est indisponible.
-      final userId = user?.id.isNotEmpty == true
-          ? user!.id
-          : (await TokenStorage.getUserId() ?? '');
-      if (!mounted) return;
-
-      // La fin d'extrait est le SECOND endroit d'où part un paiement, et il
-      // ouvrait une transaction sans jamais regarder s'il en existait déjà
-      // une : revenir sur l'extrait après un paiement dont la confirmation
-      // tardait (le webhook CinetPay peut mettre une dizaine de minutes)
-      // suffisait à payer deux fois le même livre. Même garde que la fiche.
-      if (!await _paiementPeutSeLancer(
-        paymentService,
-        livreId,
-        token,
-        userId,
-      )) {
-        return;
-      }
-      if (!mounted) return;
-
-      final CinetpayInitResult result;
-      try {
-        result = await paymentService.initiateCinetpayPayment(
-          livreId: livreId,
-          montant: amount,
-          authToken: token,
-          customerName: user?.nomComplet.isNotEmpty == true
-              ? user!.nomComplet
-              : "Lecteur SpaceLearn",
-          customerEmail: user?.email.isNotEmpty == true
-              ? user!.email
-              : "client@spacelearn.com",
-        );
-      } on LivreDevenuGratuitException catch (e) {
-        // Le livre est devenu GRATUIT entre l'ouverture de l'extrait et
-        // l'appui : le serveur ignore le montant envoyé, relit le prix en base
-        // et, s'il est nul, accorde l'ouvrage sans passer par la passerelle
-        // (voir paymentService.dart). C'est un succès CONFIRMÉ par le serveur —
-        // l'annoncer « Le paiement n'a pas pu être lancé. Réessayez » invitait à
-        // recommencer un achat déjà obtenu. L'extrait cède donc la place à
-        // l'œuvre complète, exactement comme après un paiement abouti.
-        if (!mounted) return;
-        AppNotifications.showSnackBar(
-          context,
-          message: e.message,
-          isSuccess: true,
-        );
-        await _ouvrirLOeuvreComplete(token);
-        return;
-      }
-
-      if (!mounted) return;
-
-      // Le montant officiel est celui que le serveur a relu en base au moment
-      // d'ouvrir la transaction, pas le prix chargé avec l'extrait : entre les
-      // deux, l'auteur a pu changer son prix, et c'est le débit réel qu'il
-      // faut annoncer.
-      final montantFacture = result.paiement.montant > 0
-          ? result.paiement.montant
-          : amount;
-
-      // La transaction ouverte est MÉMORISÉE avant d'envoyer le lecteur payer.
-      //
-      // Ce chemin-ci ne laissait aucune trace : revenir sur l'extrait après un
-      // paiement dont le webhook tardait n'avait plus rien à opposer, et la
-      // fiche du livre — qui, elle, consulte cette mémoire — ouvrait une
-      // seconde transaction. Même geste que la fiche du livre
-      // (book_detail_page.dart, `_lancerPaiementDirect`) : le commentaire
-      // renvoyait à `payment_page`, un fichier qui n'existe plus.
-      await TransactionEnCoursStore.memoriser(
-        userId: userId,
-        livreId: livreId,
-        transactionId: result.paiement.transactionId,
-        montant: montantFacture,
-      );
-
-      if (!mounted) return;
-
-      // Le temps de lecture ne court pas pendant le paiement.
-      //
-      // La page de paiement recouvre la liseuse sans que l'application quitte
-      // le premier plan : rien ne gelait le battement, et chaque tentative
-      // d'achat ajoutait ses minutes d'attente d'opérateur au temps de lecture
-      // du livre. On crédite ce qui précède, puis on gèle jusqu'au retour.
-      _crediterLeTempsEcoule();
-      _masqueParUneAutreRoute = true;
-      try {
-        await Navigator.push(
-          context,
-          MaterialPageRoute(
-            builder: (context) => CinetpayWebViewPage(
-              paymentUrl: result.paymentUrl,
-              transactionId: result.paiement.transactionId,
-              book: widget.book,
-              montant: montantFacture,
-            ),
-          ),
-        );
-      } finally {
-        // La pendule repart du RETOUR : sans cela, le premier battement
-        // d'après créditerait toute la durée du paiement d'un coup.
-        _lastHeartbeatTick = DateTime.now();
-        _masqueParUneAutreRoute = false;
-      }
-    } catch (e) {
-      if (mounted) {
-        AppNotifications.showSnackBar(
-          context,
-          message: messageLisible(
-            e,
-            repli: "Le paiement n'a pas pu être lancé.",
-          ),
-          isError: true,
-        );
-      }
-    }
-  }
-
-  /// Vrai s'il faut lancer un nouveau paiement pour ce livre.
-  ///
-  /// La règle elle-même n'est plus écrite ici : elle vit dans
-  /// [PaymentService.examinerTransactionOuverte], partagée avec la fiche du
-  /// livre — le seul autre écran d'où part encore un achat, l'écran de paiement
-  /// ayant depuis été supprimé. Les trois en portaient chacun leur version, et
-  /// elles avaient fini par se contredire : sur une vérification en panne, deux
-  /// laissaient passer et le troisième refusait ; un paiement REFUSÉ par
-  /// l'opérateur était encore annoncé « en cours, attendez la confirmation ».
-  /// Le même lecteur, sur le même livre, pouvait acheter ou non selon l'écran
-  /// d'où il partait. Cet écran ne décide désormais que de ce qu'il MONTRE.
-  Future<bool> _paiementPeutSeLancer(
-    PaymentService paymentService,
-    String livreId,
-    String token,
-    String userId,
-  ) async {
-    // La garde ne lève jamais : une panne y devient un verdict, pas une
-    // exception. Rien à entourer d'un try ici.
-    final garde = await paymentService.examinerTransactionOuverte(
-      userId: userId,
-      livreId: livreId,
-      authToken: token,
-    );
-    if (!mounted) return false;
-
-    switch (garde.verdict) {
-      case VerdictPaiement.dejaAcquis:
-        // Le paiement précédent a abouti et le serveur a accordé le livre :
-        // le dire, et surtout ne pas en ouvrir un second.
-        AppNotifications.showSnackBar(
-          context,
-          message:
-              "Votre paiement précédent a été confirmé : ce livre est déjà dans votre bibliothèque.",
-          isSuccess: true,
-        );
-        // …et OUVRIR l'ouvrage, au lieu de rendre la main.
-        //
-        // Cet écran est toujours l'extrait quand on arrive ici (le seul chemin
-        // qui mène à cette garde part de la fin d'extrait). Se contenter du
-        // message laissait le lecteur devant ses dix pages, avec
-        // `widget.isExtrait` figé pour toute la durée de l'écran et
-        // `_achatDejaPropose` déjà posé : la proposition d'achat ne revenait
-        // même plus. On lui annonçait qu'il possédait le livre sans lui donner
-        // le moindre moyen de l'ouvrir. La fiche du livre, elle, rafraîchit son
-        // état et bascule sur « Lire » (book_detail_page, `_checkOwnershipStatus`
-        // après le même verdict) : même situation, même issue.
-        await _ouvrirLOeuvreComplete(token);
-        return false;
-
-      case VerdictPaiement.aConfirmerParLaPersonne:
-        // Ni confirmée ni close : peut-être réglée (le webhook CinetPay peut
-        // mettre une dizaine de minutes), peut-être abandonnée. Seul le
-        // lecteur le sait — on lui pose la question plutôt que d'ouvrir une
-        // seconde transaction en silence.
-        final payerQuandMeme = await _confirmerNouveauPaiement(garde);
-        return payerQuandMeme == true;
-
-      case VerdictPaiement.laisserPasser:
-        // Y compris quand le statut est INVÉRIFIABLE : refuser un achat parce
-        // qu'on n'a pas pu lire la liste des paiements fermerait la boutique,
-        // et le serveur reste seul à accorder le livre — son idempotence par
-        // merchant_transaction_id ne le donne pas deux fois.
-        //
-        // Mais on le DIT. La garde distingue « rien en cours » de « je n'ai
-        // rien pu lire » (`verificationImpossible`) et sa documentation
-        // l'énonce : le laisser-passer est alors une tolérance, pas une
-        // preuve. Partir payer sans un mot revenait à affirmer qu'aucune
-        // transaction n'était ouverte — exactement ce qu'on ignore. Le cas
-        // arrive au pire moment : réseau coupé au retour de la page CinetPay,
-        // ou premier essai commencé sur un autre appareil, donc sans trace
-        // locale à opposer.
-        if (garde.verificationImpossible) {
-          AppNotifications.showSnackBar(
-            context,
-            message:
-                "Nous n'avons pas pu vérifier vos paiements en cours. Si vous "
-                "avez déjà réglé ce livre, attendez quelques minutes avant de "
-                "repayer.",
-            isError: true,
-          );
-        }
-        return true;
-    }
-  }
-
-  /// Remplace l'extrait par l'ouvrage complet, une fois le livre acquis.
-  ///
-  /// Même geste que l'écran de retour de paiement
-  /// (cinetpay_result_page.dart, `_ouvrirLecture`), et pour les mêmes raisons :
-  ///
-  ///  - le cache du livre COMPLET est vidé d'abord. Avant l'achat, l'adresse
-  ///    signée de `widget.book` était celle de l'aperçu ; si elle a été
-  ///    enregistrée sous l'identifiant du livre, la liseuse — qui sert le
-  ///    disque avant le réseau — resservirait les dix mêmes pages, et
-  ///    définitivement ;
-  ///  - `fichier_url` est RETIRÉ de la copie transmise. L'adresse que nous
-  ///    avons en main est celle d'un non-possesseur ; la nouvelle liseuse ira
-  ///    demander la sienne au serveur, qui décide seul de ce qu'elle contient.
-  ///    Si l'octroi du livre n'est pas encore visible, c'est son propre
-  ///    diagnostic qui parlera — une panne annoncée comme telle plutôt qu'un
-  ///    aperçu resservi en silence.
-  Future<void> _ouvrirLOeuvreComplete(String token) async {
-    final bookId = (widget.book['id'] ?? widget.book['ID'] ?? '').toString();
-    if (bookId.isEmpty) return;
-
-    try {
-      // L'URL est ignorée par clearBookCache : la clé est l'identifiant.
-      await BookCacheService().clearBookCache(bookId, '', extrait: false);
-    } catch (e) {
-      debugPrint("Cache du livre complet non vidé : $e");
-    }
-
-    Map<String, dynamic> livre = Map<String, dynamic>.from(widget.book);
-    try {
-      livre = (await BookService().getBookById(
-        bookId,
-        authToken: token,
-      )).toJson();
-    } catch (e) {
-      // Les métadonnées locales suffisent à ouvrir : le titre et l'auteur ne
-      // changent pas, et l'adresse du manuscrit vient de toute façon d'un
-      // second appel fait par la liseuse elle-même.
-      debugPrint('Fiche non rechargée avant ouverture : $e');
-    }
-    livre
-      ..remove('fichier_url')
-      ..remove('fichierUrl');
-
     if (!mounted) return;
-    // pushReplacement : l'extrait n'a plus de raison de rester dans la pile,
-    // et un retour arrière qui y ramènerait le lecteur contredirait le message
-    // qu'on vient de lui afficher.
-    Navigator.of(context).pushReplacement(
-      MaterialPageRoute(builder: (_) => ReadingPage(book: livre)),
-    );
-  }
-
-  /// Demande au lecteur quoi faire d'une transaction encore ouverte.
-  ///
-  /// La date, le montant et la référence viennent du verdict, plus d'une
-  /// relecture faite sur place : c'est la garde qui a consulté le serveur,
-  /// l'écran se contente de rapporter ce qu'elle a vu.
-  ///
-  /// Mêmes éléments et même HIÉRARCHIE que la fiche du livre
-  /// (book_detail_page) : la règle avait été unifiée dans la garde, la
-  /// persuasion non — un écran accentuait « Payer à nouveau » quand l'autre
-  /// accentuait « Attendre », et le même lecteur était poussé vers un second
-  /// débit ou vers l'attente selon l'écran d'où il partait.
-  Future<bool?> _confirmerNouveauPaiement(GardePaiement enAttente) {
-    final ouverte = enAttente.ouverteLe?.toLocal();
-    final quand = ouverte != null
-        ? " (ouverte le ${ouverte.day.toString().padLeft(2, '0')}/${ouverte.month.toString().padLeft(2, '0')} à ${ouverte.hour.toString().padLeft(2, '0')}h${ouverte.minute.toString().padLeft(2, '0')})"
-        : "";
-    // Le MONTANT déjà engagé, relu en base par la garde : c'est la somme du
-    // second débit possible, et on ne peut pas demander « voulez-vous risquer
-    // d'être débité une seconde fois ? » sans dire de combien. Le prix chargé
-    // avec l'extrait n'est pas cité à sa place : l'auteur a pu le changer.
-    final somme = enAttente.montant > 0
-        ? " d'un montant de ${enAttente.montant.toStringAsFixed(0)} FCFA"
-        : "";
-    // La référence est CITÉE au lecteur : c'est elle qu'il devra donner en
-    // réclamation si le double débit se produit malgré tout.
-    final reference = enAttente.transactionId.isEmpty
-        ? ""
-        : "\n\nRéférence : ${enAttente.transactionId}";
-    // Les tentatives PRÉCÉDENTES, quand « Payer à nouveau » a déjà été choisi
-    // pour ce livre : elles n'apparaissent nulle part ailleurs, et une
-    // réclamation pour double débit doit toutes les citer.
-    final autres = enAttente.referencesPrecedentes.isEmpty
-        ? ""
-        : "\nTentatives précédentes : "
-              "${enAttente.referencesPrecedentes.join(', ')}";
-    return showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: AppColors.cardBackground,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppDimensions.radiusCard),
-        ),
-        title: Text(
-          "Un paiement est déjà en cours",
-          style: GoogleFonts.poppins(
-            color: AppColors.textPrimary,
-            fontWeight: FontWeight.w700,
-            fontSize: 16,
-          ),
-        ),
-        content: Text(
-          "Une transaction pour ce livre$quand$somme n'a pas encore été "
-          "confirmée. La confirmation de votre opérateur peut prendre quelques "
-          "minutes. Si vous payez à nouveau, vous risquez d'être débité deux "
-          "fois."
-          "$reference$autres",
-          style: GoogleFonts.poppins(
-            color: AppColors.textSecondary,
-            fontSize: 13,
-            height: 1.5,
-          ),
-        ),
-        // L'action ACCENTUÉE est « Attendre », comme sur la fiche du livre :
-        // repayer est l'acte irréversible, c'est lui qui doit demander un
-        // geste délibéré. Un appui hors du cadre rend null, traité comme
-        // « attendre » par l'appelant — même défaut sûr des deux côtés.
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: Text(
-              "Payer à nouveau",
-              style: GoogleFonts.poppins(
-                color: AppColors.textSecondary,
-                fontSize: 13,
-              ),
-            ),
-          ),
-          ElevatedButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.secondary,
-              foregroundColor: AppColors.onAccent,
-            ),
-            child: Text(
-              "Attendre la confirmation",
-              style: GoogleFonts.poppins(
-                fontWeight: FontWeight.w600,
-                fontSize: 13,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
+    await direOuObtenirLOuvrage(context);
   }
 
   /// Pose ou retire le marque-page de la page courante.
@@ -1878,11 +1496,10 @@ class _ReadingPageState extends State<ReadingPage> with WidgetsBindingObserver {
                               ? "Votre appareil n'a pas de moteur de synthèse "
                                     "vocale. La lecture à voix haute ne peut pas "
                                     "fonctionner."
-                              : "Aucune voix française n'est installée sur votre "
-                                    "appareil. Ajoutez-la dans Paramètres › "
-                                    "Accessibilité › Synthèse vocale — un "
-                                    "téléchargement unique, de préférence en "
-                                    "Wi-Fi.",
+                              // Le chemin dépend du système : voir TtsService.
+                              : "${TtsService.conseilInstallationVoix} "
+                                    "C'est un téléchargement unique, de "
+                                    "préférence en Wi-Fi.",
                           style: GoogleFonts.poppins(
                             color: itemColor,
                             fontSize: 12,

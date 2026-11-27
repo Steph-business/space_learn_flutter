@@ -34,7 +34,7 @@ class ProfileService {
     } else {
       // Gérer les erreurs (ex: 404, 500)
       throw Exception(
-        "Impossible de charger les profils. Code: ${response.statusCode}",
+        "Les profils n'ont pas pu être chargés. Réessayez dans un instant.",
       );
     }
   }

@@ -163,9 +163,11 @@ class PublicationCard extends StatelessWidget {
                   Row(
                     children: [
                       Text(
-                        "${book.prix} FCFA",
+                        book.prix <= 0 ? "Gratuit" : "${book.prix} FCFA",
                         style: GoogleFonts.poppins(
-                          color: AppColors.accentInk,
+                          color: book.prix <= 0
+                              ? AppColors.success
+                              : AppColors.accentInk,
                           fontSize: 13,
                           fontWeight: FontWeight.w700,
                         ),

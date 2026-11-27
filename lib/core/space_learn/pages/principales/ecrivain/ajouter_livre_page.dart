@@ -70,7 +70,7 @@ class _AjouterLivrePageState extends State<AjouterLivrePage> {
   String? _selectedCoverPath;
   Uint8List? _selectedCoverBytes;
   bool _isUploading = false;
-  bool _isFree = false;
+  bool _isFree = true;
 
   /// Un manuscrit est déjà déposé côté serveur, et sera conservé tant que
   /// l'auteur n'en choisit pas un autre.
@@ -170,12 +170,13 @@ class _AjouterLivrePageState extends State<AjouterLivrePage> {
   @override
   void initState() {
     super.initState();
+    _prixController.text = "0";
     if (widget.book != null) {
       _titreController.text = widget.book!.titre;
       _descriptionController.text = widget.book!.description;
       _argumentaireController.text = widget.book!.argumentairePartage;
-      _prixController.text = widget.book!.prix.toString();
-      _isFree = widget.book!.prix == 0;
+      _prixController.text = "0";
+      _isFree = true;
       _selectedCategorieId = widget.book!.categorieId;
       // Le nom se déduisait de fichierUrl. Le serveur masque cette URL pour
       // tout le monde, l'auteur compris : le formulaire concluait qu'aucun
@@ -184,9 +185,6 @@ class _AjouterLivrePageState extends State<AjouterLivrePage> {
       // question utile.
       _manuscritDejaEnPlace = widget.book!.aUnFichier;
       _selectedCoverName = widget.book!.imageCouverture?.split('/').last;
-      // Le prix d'origine sert de repli si l'auteur coche puis décoche
-      // « gratuitement » : sans lui, il ressortirait de l'aller-retour à 0.
-      if (!_isFree) _prixAvantGratuit = _prixController.text;
     }
     _loadCategories();
     _loadCurrentUser();
@@ -682,20 +680,8 @@ class _AjouterLivrePageState extends State<AjouterLivrePage> {
     return 'PDF';
   }
 
-  /// Le prix saisi, en francs entiers — ou `null` si ce n'en est pas un.
-  ///
-  /// La publication faisait `int.tryParse(...) ?? 0` : « 2500.5 », « 2 500 »
-  /// collé ou un texte quelconque rendaient `null`, donc 0 — et le serveur
-  /// accepte 0 comme livre GRATUIT. L'œuvre partait offerte pendant que
-  /// l'écran annonçait « publiée avec succès ». Le contrôle est volontairement
-  /// strict : `int.tryParse` tolère « +2500 » et les espaces de bordure, ce
-  /// qui masquait le reste.
-  int? _prixEnFrancs() {
-    if (_isFree) return 0;
-    final saisie = _prixController.text.trim();
-    if (!RegExp(r'^\d+$').hasMatch(saisie)) return null;
-    return int.tryParse(saisie);
-  }
+  /// Le prix est fixé à 0 FCFA (gratuit) pendant cette phase.
+  int? _prixEnFrancs() => 0;
 
   Future<void> _publishBook({bool isDraft = false}) async {
     // Garde de reentrance. Les boutons sont bien desactives par _isUploading,
@@ -1460,62 +1446,86 @@ class _AjouterLivrePageState extends State<AjouterLivrePage> {
       _buildCategorieField(),
       const SizedBox(height: 24),
 
-      _sousTitre("Prix"),
+      _sousTitre("Tarification"),
       const SizedBox(height: 12),
-      _buildTextField(
-        controller: _prixController,
-        // Le plancher est annoncé dans l'étiquette du champ : l'auteur le lit
-        // avant de saisir, et non après avoir tout rempli.
-        label: _parametres != null && _parametres!.prixMinimum > 0
-            ? "Prix (FCFA) — minimum ${_enFrancs(_parametres!.prixMinimum)}"
-            : "Prix (FCFA)",
-        icon: Icons.money,
-        keyboardType: TextInputType.number,
-        // Le clavier numérique n'empêche RIEN d'entrer : il ne filtre pas le
-        // collage, et « 2 500 » ou « 2500.5 » arrivaient tels quels dans le
-        // champ pour finir publiés à 0 FCFA. Le filtre, lui, s'applique aussi
-        // au collage — et ce qui reste à l'écran est ce qui sera envoyé.
-        inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-        enabled: !_isFree,
-        onChanged: (_) => setState(() {}),
-      ),
-      _conseilDePrix(),
-      const SizedBox(height: 8),
-      CheckboxListTile(
-        value: _isFree,
-        onChanged: (val) {
-          setState(() {
-            _isFree = val ?? false;
-            if (_isFree) {
-              // Le prix saisi est mis de côté avant d'être écrasé : décocher
-              // laissait « 0 » dans un champ que la validation refuse, et
-              // l'auteur devait retrouver son montant de mémoire.
-              _prixAvantGratuit = _prixController.text;
-              _prixController.text = "0";
-            } else {
-              final repris = _prixAvantGratuit ?? '';
-              _prixController.text = repris == "0" ? '' : repris;
-            }
-          });
-        },
-        activeColor: AppColors.secondaryVariant,
-        title: Text(
-          "Publier cet ouvrage gratuitement (0 FCFA)",
-          style: GoogleFonts.poppins(
-            color: AppColors.textPrimary,
-            fontSize: 13,
-            fontWeight: FontWeight.w500,
+      Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: AppColors.cardBackground,
+          borderRadius: BorderRadius.circular(AppDimensions.radiusCard),
+          border: Border.all(
+            color: AppColors.secondaryVariant.withValues(alpha: 0.25),
           ),
         ),
-        subtitle: Text(
-          "Les lecteurs accéderont librement à l'œuvre sans payer",
-          style: GoogleFonts.poppins(
-            color: AppColors.textSecondary,
-            fontSize: 11,
-          ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: AppColors.secondaryVariant.withValues(alpha: 0.1),
+                borderRadius: BorderRadius.circular(AppDimensions.radiusInner),
+              ),
+              child: const Icon(
+                Icons.card_giftcard,
+                color: AppColors.secondaryVariant,
+                size: 24,
+              ),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 4,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      Text(
+                        "Ouvrage gratuit (0 FCFA)",
+                        style: GoogleFonts.poppins(
+                          fontSize: 14,
+                          fontWeight: FontWeight.bold,
+                          color: AppColors.textPrimary,
+                        ),
+                      ),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 2,
+                        ),
+                        decoration: BoxDecoration(
+                          color: AppColors.success.withValues(alpha: 0.15),
+                          borderRadius: BorderRadius.circular(
+                            AppDimensions.radiusPill,
+                          ),
+                        ),
+                        child: Text(
+                          "Gratuit",
+                          style: GoogleFonts.poppins(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.success,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    "Pendant cette phase, tous les ouvrages sont publiés gratuitement afin de faciliter l'accès aux lecteurs et de tester la plateforme.",
+                    style: GoogleFonts.poppins(
+                      fontSize: 12,
+                      color: AppColors.textSecondary,
+                      height: 1.45,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
         ),
-        controlAffinity: ListTileControlAffinity.leading,
-        contentPadding: EdgeInsets.zero,
       ),
       const SizedBox(height: 24),
 

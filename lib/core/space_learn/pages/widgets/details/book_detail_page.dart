@@ -8,9 +8,6 @@ import 'package:space_learn_flutter/core/space_learn/data/model/book_model.dart'
 import 'package:iconsax/iconsax.dart';
 import 'package:space_learn_flutter/core/space_learn/data/dataServices/bookService.dart';
 import 'reading_page.dart';
-import 'package:space_learn_flutter/core/space_learn/data/dataServices/paymentService.dart';
-import 'package:space_learn_flutter/core/space_learn/pages/principales/cinetpay_webview_page.dart';
-import 'package:space_learn_flutter/core/services/book_cache_service.dart';
 import 'package:space_learn_flutter/core/services/session_service.dart';
 import 'package:space_learn_flutter/core/space_learn/pages/principales/auth/login.dart';
 import 'package:space_learn_flutter/core/space_learn/data/model/review_model.dart';
@@ -32,6 +29,8 @@ import 'package:space_learn_flutter/core/space_learn/pages/principales/ecrivain/
 import 'package:space_learn_flutter/core/space_learn/pages/principales/ecrivain/statistiques_livre_page.dart';
 import 'package:space_learn_flutter/core/utils/message_erreur.dart';
 import 'package:space_learn_flutter/core/utils/image_reseau.dart';
+import 'package:space_learn_flutter/core/utils/acquisition.dart';
+import 'package:space_learn_flutter/core/space_learn/pages/principales/remboursements/demander_remboursement_page.dart';
 
 class BookDetailPage extends StatefulWidget {
   final BookModel book;
@@ -44,11 +43,15 @@ class BookDetailPage extends StatefulWidget {
   /// lequel n'existe plus. Son nom decrivait un bouton, pas une regle.
   final bool peutAcheter;
 
+  /// Injecté par les tests ; en usage réel, le service par défaut.
+  final BookService? service;
+
   const BookDetailPage({
     super.key,
     required this.book,
     this.isOwned = false,
     this.peutAcheter = true,
+    this.service,
   });
 
   @override
@@ -56,7 +59,7 @@ class BookDetailPage extends StatefulWidget {
 }
 
 class _BookDetailPageState extends State<BookDetailPage> {
-  final BookService _bookService = BookService();
+  late final BookService _bookService = widget.service ?? BookService();
   List<BookModel> _authorBooks = [];
   List<BookModel> _categoryBooks = [];
   bool _isLoadingRelated = true;
@@ -93,6 +96,10 @@ class _BookDetailPageState extends State<BookDetailPage> {
   /// Un livre a prix nul.
   bool get _estGratuit => (_fullBook ?? widget.book).prix <= 0;
   bool _isLoadingOwnership = true;
+
+  /// Le serveur a répondu que ce livre n'existe plus. Voir
+  /// [LivreIntrouvableException].
+  bool _livreRetire = false;
 
   /// La vérification de possession a ÉCHOUÉ — ce qui n'est pas « pas possédé ».
   ///
@@ -272,6 +279,19 @@ class _BookDetailPageState extends State<BookDetailPage> {
         });
         await _checkOwnershipStatus();
       }
+    } on LivreIntrouvableException {
+      // LE LIVRE A ÉTÉ RETIRÉ DU CATALOGUE, et le serveur vient de le dire.
+      //
+      // Cette branche manquait : le 404 tombait dans le `catch` ci-dessous,
+      // qui le traite comme un doute — « vérification impossible », bandeau
+      // « Réessayer », et la fiche gardait l'objet que l'écran précédent lui
+      // avait passé. On continuait donc d'afficher un ouvrage supprimé, avec
+      // ses boutons de lecture, jusqu'à ce qu'on quitte l'application.
+      if (!mounted) return;
+      setState(() {
+        _livreRetire = true;
+        _isLoadingOwnership = false;
+      });
     } catch (e) {
       // Une PANNE n'est pas « ce livre n'est pas à vous ».
       //
@@ -640,7 +660,7 @@ class _BookDetailPageState extends State<BookDetailPage> {
                           onTap: () async {
                             Navigator.pop(context);
                             if (isLocked) {
-                              _lancerPaiementDirect(book);
+                              _obtenirLOuvrage(book);
                             } else {
                               await Navigator.push(
                                 context,
@@ -1047,6 +1067,8 @@ class _BookDetailPageState extends State<BookDetailPage> {
     AppColors.suivreLeTheme(context);
     final book = _fullBook ?? widget.book;
     final isOwned = _isOwned;
+
+    if (_livreRetire) return _ecranLivreRetire();
 
     return Scaffold(
       backgroundColor: AppColors.darkSurface, // Dark slate UI background
@@ -1593,7 +1615,7 @@ class _BookDetailPageState extends State<BookDetailPage> {
                               isLocked: isLocked,
                               onTap: () async {
                                 if (isLocked) {
-                                  _lancerPaiementDirect(book);
+                                  _obtenirLOuvrage(book);
                                 } else {
                                   await Navigator.push(
                                     context,
@@ -1661,13 +1683,20 @@ class _BookDetailPageState extends State<BookDetailPage> {
                       SizedBox(height: 40),
 
                       // Avis de la communauté
+                      //
+                      // Le titre est `Flexible` : avec un grand corps de texte
+                      // (réglage d'accessibilité), il repoussait « Voir tout »
+                      // hors de l'écran. Il passe désormais à la ligne.
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          Text(
-                            'Avis de la communauté',
-                            style: AppTextStyles.subtitle,
+                          Flexible(
+                            child: Text(
+                              'Avis de la communauté',
+                              style: AppTextStyles.subtitle,
+                            ),
                           ),
+                          const SizedBox(width: 12),
                           InkWell(
                             onTap: () {
                               Navigator.push(
@@ -1765,6 +1794,45 @@ class _BookDetailPageState extends State<BookDetailPage> {
                                     ),
                                   ),
                                 ],
+                              ),
+                            ),
+                          ),
+                        ),
+
+                      // Un livre ACHETÉ, et pas par son auteur : le seul cas où
+                      // une demande de remboursement a un sens. Le serveur
+                      // revérifie l'achat de toute façon — ce lien ne décide
+                      // de rien, il évite seulement de proposer l'impossible.
+                      //
+                      // `peutAcheter` d'abord : l'écran des publications ouvre
+                      // la fiche de l'auteur avec `isOwned: true`, et
+                      // `_isAuthorOfThisBook` n'est connu qu'après un appel au
+                      // serveur — hors ligne, jamais. Sans lui, le lien
+                      // s'afficherait sur le propre livre de l'auteur.
+                      if (widget.peutAcheter &&
+                          isOwned &&
+                          !_estGratuit &&
+                          !_isAuthorOfThisBook)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 12),
+                          child: Center(
+                            child: TextButton(
+                              onPressed: () => Navigator.of(context).push(
+                                MaterialPageRoute(
+                                  builder: (_) => DemanderRemboursementPage(
+                                    livreId: book.id,
+                                  ),
+                                ),
+                              ),
+                              child: Text(
+                                "Un problème avec cet achat ? "
+                                "Demander un remboursement",
+                                textAlign: TextAlign.center,
+                                style: GoogleFonts.poppins(
+                                  fontSize: 12.5,
+                                  color: AppColors.textSecondary,
+                                  decoration: TextDecoration.underline,
+                                ),
                               ),
                             ),
                           ),
@@ -1899,8 +1967,7 @@ class _BookDetailPageState extends State<BookDetailPage> {
                                         child: ElevatedButton(
                                           onPressed: _paiementEnCours
                                               ? null
-                                              : () =>
-                                                    _lancerPaiementDirect(book),
+                                              : () => _obtenirLOuvrage(book),
                                           style: ElevatedButton.styleFrom(
                                             backgroundColor:
                                                 AppColors.secondary,
@@ -1940,7 +2007,7 @@ class _BookDetailPageState extends State<BookDetailPage> {
                                                     SizedBox(width: 6),
                                                     Flexible(
                                                       child: Text(
-                                                        'Acheter',
+                                                        'Obtenir',
                                                         overflow: TextOverflow
                                                             .ellipsis,
                                                         style:
@@ -2020,17 +2087,26 @@ class _BookDetailPageState extends State<BookDetailPage> {
                                                       .withValues(alpha: 0.4),
                                           ),
                                           SizedBox(width: 8),
-                                          Text(
-                                            hasExtrait
-                                                ? "Lire un extrait"
-                                                : "Aucun extrait disponible",
-                                            style: GoogleFonts.poppins(
-                                              fontSize: 14,
-                                              fontWeight: FontWeight.w600,
-                                              color: hasExtrait
-                                                  ? AppColors.textPrimary
-                                                  : AppColors.textSecondary
-                                                        .withValues(alpha: 0.4),
+                                          // Flexible : avec un grand corps de
+                                          // texte, le libellé débordait du
+                                          // bouton ; il se raccourcit.
+                                          Flexible(
+                                            child: Text(
+                                              hasExtrait
+                                                  ? "Lire un extrait"
+                                                  : "Aucun extrait disponible",
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: GoogleFonts.poppins(
+                                                fontSize: 14,
+                                                fontWeight: FontWeight.w600,
+                                                color: hasExtrait
+                                                    ? AppColors.textPrimary
+                                                    : AppColors.textSecondary
+                                                          .withValues(
+                                                            alpha: 0.4,
+                                                          ),
+                                              ),
                                             ),
                                           ),
                                         ],
@@ -2508,341 +2584,23 @@ class _BookDetailPageState extends State<BookDetailPage> {
     );
   }
 
-  Future<void> _lancerPaiementDirect(BookModel book) async {
-    if (_paiementEnCours) return;
-
-    final double amount = book.prix.toDouble();
-    if (amount <= 0) {
+  /// Dit où s'obtient l'ouvrage, au lieu de l'encaisser.
+  ///
+  /// CETTE MÉTHODE OUVRAIT CINETPAY dans une vue intégrée : elle créait la
+  /// transaction, suivait le retour de l'opérateur, puis déverrouillait le
+  /// livre. Le paiement se fait désormais sur le site ; le téléphone sert à
+  /// lire ce que l'on possède, et une application qui renverrait vers un
+  /// paiement extérieur se ferait refuser par l'App Store (règle 3.1.1).
+  ///
+  /// Le livre GRATUIT, lui, n'a jamais rien eu à voir avec le paiement : il
+  /// s'ajoute à la bibliothèque comme avant.
+  Future<void> _obtenirLOuvrage(BookModel book) async {
+    if (book.prix <= 0) {
       await _lireGratuitement();
       return;
     }
-
-    // On ignore si ce livre est DÉJÀ acquis : ne pas proposer de le payer.
-    //
-    // La garde est posée ici, au seul point de départ des achats de la fiche :
-    // les huit chapitres verrouillés et la barre du bas y passent tous, et la
-    // règle ne peut donc plus diverger d'un bouton à l'autre.
-    if (_possessionIncertaine) {
-      _traiterAppuiPossessionIncertaine();
-      return;
-    }
-
-    setState(() => _paiementEnCours = true);
-
-    try {
-      final token = await TokenStorage.getToken();
-      if (token == null) {
-        if (mounted) {
-          AppNotifications.showSnackBar(
-            context,
-            message: "Veuillez vous connecter pour effectuer un achat",
-            isError: true,
-          );
-        }
-        return;
-      }
-
-      final user = _currentUser ?? await AuthService().getUser(token);
-      if (user == null) {
-        if (mounted) {
-          AppNotifications.showSnackBar(
-            context,
-            message: "Impossible de récupérer les informations de votre compte",
-            isError: true,
-          );
-        }
-        return;
-      }
-
-      final paymentService = PaymentService();
-
-      // GARDE ANTI-DOUBLE-DÉBIT.
-      //
-      // Le serveur crée TOUJOURS une ligne neuve à l'initiation et sa seule
-      // garde compte les achats CONFIRMÉS : revenu sur la fiche pendant que
-      // son premier paiement attendait l'opérateur, le lecteur pouvait rouvrir
-      // une transaction et être débité deux fois pour un seul livre. Le site
-      // web porte le même correctif (paiement.ts / transactionEnCours) ; ici,
-      // la garde dispose des DEUX traces — la mémoire locale écrite plus bas,
-      // juste avant d'envoyer payer, et la liste du serveur.
-      final poursuivre = await _verifierPaiementDejaOuvert(
-        paymentService,
-        book,
-        token,
-        user.id,
-      );
-      if (!poursuivre) return;
-      if (!mounted) return;
-
-      final CinetpayInitResult result;
-      try {
-        result = await paymentService.initiateCinetpayPayment(
-          livreId: book.id,
-          montant: amount,
-          authToken: token,
-          customerName: user.nomComplet.isNotEmpty
-              ? user.nomComplet
-              : "Lecteur SpaceLearn",
-          customerEmail: user.email.isNotEmpty
-              ? user.email
-              : "client@spacelearn.com",
-        );
-      } on LivreDevenuGratuitException catch (e) {
-        // Le livre est devenu GRATUIT entre l'affichage de la fiche et l'appui.
-        //
-        // Le serveur ignore le montant que nous envoyons, relit le prix en base
-        // et, s'il est nul, ACCORDE l'ouvrage sans ouvrir de paiement (voir
-        // paymentService.dart). Le lecteur possède donc le livre : le lui
-        // annoncer comme un échec — « Le paiement n'a pas pu être lancé.
-        // Réessayez dans un instant. » — l'invitait à recommencer un achat
-        // déjà obtenu. On le dit comme un succès et la fiche bascule sur
-        // « Lire », cache du livre complet vidé d'abord : l'objet affiché avait
-        // été reçu en non-possesseur, avec l'adresse signée de l'EXTRAIT.
-        if (!mounted) return;
-        AppNotifications.showSnackBar(
-          context,
-          message: e.message,
-          isSuccess: true,
-        );
-        await BookCacheService().clearBookCache(book.id, '', extrait: false);
-        if (!mounted) return;
-        await _loadFullBookDetails();
-        return;
-      }
-
-      // Le montant OFFICIEL : celui que le serveur a relu en base au moment
-      // d'ouvrir la transaction, pas le prix affiché par la fiche. Entre le
-      // chargement de l'écran et l'achat, l'auteur a pu changer son prix, et
-      // c'est le débit réel qu'il faut annoncer.
-      final double montantServeur = result.paiement.montant > 0
-          ? result.paiement.montant
-          : amount;
-
-      // La transaction est MÉMORISÉE avant d'envoyer le lecteur payer.
-      //
-      // Cette trace locale n'était écrite que par l'écran de paiement, qu'aucune
-      // route n'atteint : la garde anti-double-débit ne disposait donc, sur les
-      // chemins réellement empruntés, que de la liste du serveur — inutilisable
-      // dès que le réseau flanche, c'est-à-dire précisément au moment où un
-      // lecteur revient réessayer.
-      await TransactionEnCoursStore.memoriser(
-        userId: user.id,
-        livreId: book.id,
-        transactionId: result.paiement.transactionId,
-        montant: montantServeur,
-      );
-
-      if (!mounted) return;
-
-      await Navigator.push(
-        context,
-        MaterialPageRoute(
-          builder: (context) => CinetpayWebViewPage(
-            paymentUrl: result.paymentUrl,
-            transactionId: result.paiement.transactionId,
-            book: book.toJson(),
-            montant: montantServeur,
-          ),
-        ),
-      );
-
-      if (mounted) {
-        // Au retour, la fiche RECHARGE le livre — la seule vérification de
-        // possession ne suffisait pas.
-        //
-        // `_fullBook` a été reçu avant l'achat : son `fichier_url` est l'URL
-        // signée de l'EXTRAIT, que le serveur substitue au manuscrit pour un
-        // non-possesseur (livre/service.go). Le bouton « Lire » ouvrait la
-        // liseuse avec cet objet, la liseuse trouvait une URL non vide, ne
-        // redemandait rien, et écrivait l'aperçu dans l'emplacement du livre
-        // complet : l'acheteur relisait ses deux pages d'extrait. Le ménage de
-        // l'écran de résultat ne couvre pas ce chemin — on peut fermer la
-        // webview ou revenir par un geste retour sans jamais y passer.
-        await BookCacheService().clearBookCache(book.id, '', extrait: false);
-        if (!mounted) return;
-        await _loadFullBookDetails();
-      }
-    } catch (e) {
-      if (mounted) {
-        AppNotifications.showSnackBar(
-          context,
-          message: messageLisible(
-            e,
-            repli: "Le paiement n'a pas pu être lancé.",
-          ),
-          isError: true,
-        );
-      }
-    } finally {
-      if (mounted) {
-        setState(() => _paiementEnCours = false);
-      }
-    }
-  }
-
-  /// Cherche une transaction déjà ouverte pour ce livre avant d'en créer une.
-  ///
-  /// Rend `false` quand il ne faut PAS lancer de nouveau paiement : soit le
-  /// précédent vient d'être confirmé (le livre est déjà accordé), soit le
-  /// lecteur a choisi d'attendre la confirmation plutôt que de repayer.
-  ///
-  /// La règle elle-même n'est plus écrite ici : elle vit dans
-  /// [PaymentService.examinerTransactionOuverte], partagée avec l'autre écran
-  /// qui lance un paiement, la fin d'extrait de la liseuse (un troisième,
-  /// l'écran de paiement, a depuis été supprimé). Chacun en portait sa version,
-  /// et elles s'étaient mises à se contredire — notamment sur ce qu'il faut
-  /// faire quand le statut de la transaction précédente est invérifiable. Cet
-  /// écran ne décide plus que de ce qu'il MONTRE.
-  Future<bool> _verifierPaiementDejaOuvert(
-    PaymentService paymentService,
-    BookModel book,
-    String token,
-    String userId,
-  ) async {
-    final garde = await paymentService.examinerTransactionOuverte(
-      userId: userId,
-      livreId: book.id,
-      authToken: token,
-    );
-    if (!mounted) return false;
-
-    if (garde.verdict == VerdictPaiement.dejaAcquis) {
-      AppNotifications.showSnackBar(
-        context,
-        message:
-            "Votre paiement précédent a été confirmé : ce livre est déjà dans votre bibliothèque.",
-        isSuccess: true,
-      );
-      // Le livre vient d'être accordé : la fiche se RECHARGE, elle ne se
-      // contente pas de rallumer « Lire ».
-      //
-      // `_checkOwnershipStatus` seul faisait passer `_isOwned` à vrai sans
-      // toucher à `_fullBook`, reçu quand le lecteur ne possédait pas encore
-      // l'ouvrage : son `fichier_url` est l'adresse signée de l'EXTRAIT, que le
-      // serveur substitue au manuscrit pour un non-possesseur. Le bouton
-      // « Lire » ouvrait alors la liseuse en mode complet sur cet aperçu, qui
-      // s'écrivait dans le cache du livre entier — l'acheteur relisait ses dix
-      // pages, durablement. Même ménage que le retour de la webview, et même
-      // issue que la liseuse devant ce verdict (reading_page,
-      // `_ouvrirLOeuvreComplete`).
-      await BookCacheService().clearBookCache(book.id, '', extrait: false);
-      if (!mounted) return false;
-      await _loadFullBookDetails();
-      return false;
-    }
-
-    if (garde.verdict == VerdictPaiement.aConfirmerParLaPersonne) {
-      // Ni confirmée ni close : peut-être réglée (webhook en retard, jusqu'à
-      // ~13 min), peut-être abandonnée. Seul le lecteur le sait — on lui pose
-      // la question au lieu d'ouvrir une seconde transaction en silence.
-      final payerQuandMeme = await _confirmerNouveauPaiement(garde);
-      return payerQuandMeme == true;
-    }
-
-    // VerdictPaiement.laisserPasser — y compris sur une vérification en panne :
-    // refuser un achat parce qu'on n'a pas pu lire la liste des paiements
-    // fermerait la boutique, et le serveur reste seul à accorder le livre.
-    //
-    // Mais laisser passer SANS RIEN DIRE, c'est affirmer qu'aucun paiement
-    // n'est en cours alors qu'on n'a rien pu lire : la garde le sait
-    // (`verificationImpossible`) et sa documentation le dit — un laisserPasser
-    // est alors une tolérance, pas une preuve. Le lecteur revenu sans réseau de
-    // la page CinetPay a droit à cet avertissement avant de repayer.
-    if (garde.verificationImpossible) {
-      AppNotifications.showSnackBar(
-        context,
-        message:
-            "Nous n'avons pas pu vérifier vos paiements en cours. Si vous avez "
-            "déjà réglé ce livre, attendez quelques minutes avant de repayer.",
-        isError: true,
-      );
-    }
-    return true;
-  }
-
-  /// Demande au lecteur quoi faire d'une transaction encore ouverte.
-  ///
-  /// Même question, mêmes éléments et même HIÉRARCHIE que la fin d'extrait de
-  /// la liseuse (reading_page). La règle avait été unifiée dans la garde, la
-  /// persuasion non : cet écran mettait « Payer à nouveau » en bouton accentué
-  /// et « Attendre » en gris, la liseuse l'inverse. Selon l'écran d'où il
-  /// partait, le même lecteur était poussé vers un second débit ou vers
-  /// l'attente — le défaut d'origine déplacé du `if` vers le `style`. L'action
-  /// mise en avant est désormais « Attendre » partout, parce que repayer est
-  /// l'acte irréversible.
-  Future<bool?> _confirmerNouveauPaiement(GardePaiement enAttente) {
-    final quand = enAttente.ouverteLe != null
-        ? " ouverte le ${DateFormat('dd/MM/yyyy à HH:mm').format(enAttente.ouverteLe!.toLocal())}"
-        : "";
-    // Le MONTANT déjà engagé, que la garde vient de relire en base : c'est la
-    // somme du second débit possible, et la question n'a pas de sens sans elle.
-    // Le prix affiché par la fiche n'est pas cité à sa place — il peut être
-    // périmé, l'auteur ayant pu le changer depuis.
-    final somme = enAttente.montant > 0
-        ? ", d'un montant de ${enAttente.montant.toStringAsFixed(0)} FCFA,"
-        : "";
-    // Les références des tentatives PRÉCÉDENTES, quand « Payer à nouveau » a
-    // déjà été choisi : elles n'apparaissent nulle part ailleurs, et ce sont
-    // elles qu'une réclamation devra citer.
-    final autres = enAttente.referencesPrecedentes.isEmpty
-        ? ""
-        : "\n\nTentatives précédentes : "
-              "${enAttente.referencesPrecedentes.join(', ')}";
-    return showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: AppColors.cardBackground,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppDimensions.radiusPill),
-        ),
-        title: Text(
-          'Un paiement est déjà en cours',
-          style: GoogleFonts.poppins(
-            color: AppColors.textPrimary,
-            fontWeight: FontWeight.w700,
-            fontSize: 16,
-          ),
-        ),
-        content: Text(
-          'Une transaction pour ce livre$quand$somme attend encore la '
-          'confirmation de l\'opérateur (référence ${enAttente.transactionId}).'
-          '\n\n'
-          'Si vous avez déjà réglé, la confirmation peut prendre quelques '
-          'minutes : payer à nouveau vous ferait débiter une seconde fois. '
-          'Ne relancez un paiement que si vous aviez abandonné le précédent.'
-          '$autres',
-          style: GoogleFonts.poppins(
-            color: AppColors.textSecondary,
-            fontSize: 13,
-          ),
-        ),
-        // L'action ACCENTUÉE est « Attendre », dans les deux écrans.
-        //
-        // Repayer est l'acte irréversible : c'est lui qui doit demander un
-        // geste délibéré, pas l'attente. Un appui hors du cadre rend null,
-        // traité comme « attendre » par l'appelant — même défaut sûr.
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: Text(
-              'Payer à nouveau',
-              style: GoogleFonts.poppins(color: AppColors.textSecondary),
-            ),
-          ),
-          ElevatedButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.secondary,
-              foregroundColor: AppColors.onAccent,
-            ),
-            child: Text(
-              'Attendre la confirmation',
-              style: GoogleFonts.poppins(fontWeight: FontWeight.w600),
-            ),
-          ),
-        ],
-      ),
-    );
+    if (!mounted) return;
+    await direOuObtenirLOuvrage(context);
   }
 
   Future<void> _lireGratuitement() async {
@@ -2897,6 +2655,71 @@ class _BookDetailPageState extends State<BookDetailPage> {
     } finally {
       if (mounted) setState(() => _acquisitionEnCours = false);
     }
+  }
+
+  /// Ce qui s'affiche à la place d'un ouvrage retiré du catalogue.
+  ///
+  /// Pas de titre, pas de couverture, pas de bouton de lecture : tout cela
+  /// viendrait de la copie périmée que l'écran précédent nous a passée, et
+  /// donnerait à croire que l'ouvrage est encore là.
+  Widget _ecranLivreRetire() {
+    AppColors.suivreLeTheme(context);
+    return Scaffold(
+      backgroundColor: AppColors.darkSurface,
+      appBar: AppBar(
+        backgroundColor: AppColors.darkSurface,
+        elevation: 0,
+        leading: IconButton(
+          icon: Icon(Icons.arrow_back, color: AppColors.textPrimary),
+          onPressed: () => Navigator.of(context).pop(),
+        ),
+      ),
+      body: Center(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 32),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                Icons.library_books_outlined,
+                size: 48,
+                color: AppColors.textHint,
+              ),
+              const SizedBox(height: 16),
+              Text(
+                "Ce livre n'est plus disponible",
+                textAlign: TextAlign.center,
+                style: GoogleFonts.poppins(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.textPrimary,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                "Il a été retiré du catalogue. Les ouvrages de votre "
+                "bibliothèque, eux, restent lisibles.",
+                textAlign: TextAlign.center,
+                style: GoogleFonts.poppins(
+                  fontSize: 13.5,
+                  height: 1.5,
+                  color: AppColors.textSecondary,
+                ),
+              ),
+              const SizedBox(height: 20),
+              OutlinedButton(
+                onPressed: () => Navigator.of(context).pop(),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: AppColors.accentInk,
+                  side: BorderSide(color: AppColors.border),
+                ),
+                child: const Text("Retour"),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 
   Widget _buildPlaceholderCover() {

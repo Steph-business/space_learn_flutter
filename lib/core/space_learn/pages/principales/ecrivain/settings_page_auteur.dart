@@ -26,6 +26,8 @@ import 'package:space_learn_flutter/core/space_learn/pages/principales/settings/
 import 'package:space_learn_flutter/core/space_learn/pages/principales/settings/sales_report_page.dart';
 import 'package:space_learn_flutter/core/space_learn/pages/principales/settings/suppression_compte.dart';
 import 'package:space_learn_flutter/core/space_learn/pages/principales/settings/terms_of_use_page.dart';
+import 'package:space_learn_flutter/core/space_learn/pages/principales/settings/refund_policy_page.dart';
+import 'package:space_learn_flutter/core/space_learn/pages/principales/settings/mentions_legales_page.dart';
 
 /// Réglages de l'espace auteur.
 ///
@@ -272,6 +274,32 @@ class _SettingsPageAuteurState extends State<SettingsPageAuteur> {
             Navigator.push(
               context,
               MaterialPageRoute(builder: (context) => const TermsOfUsePage()),
+            );
+          },
+        ),
+        // L'auteur est concerné aussi : une vente remboursée reprend sa part
+        // sur son solde (article 7 de la politique).
+        SettingItemTile(
+          icon: Icons.currency_exchange_rounded,
+          title: "Politique de remboursement",
+          subtitle: "Ventes remboursées et part reprise",
+          onTap: () {
+            Navigator.push(
+              context,
+              MaterialPageRoute(builder: (context) => const RefundPolicyPage()),
+            );
+          },
+        ),
+        SettingItemTile(
+          icon: Icons.gavel_rounded,
+          title: "Mentions légales",
+          subtitle: "Éditeur, hébergement, prestataires",
+          onTap: () {
+            Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (context) => const MentionsLegalesPage(),
+              ),
             );
           },
         ),

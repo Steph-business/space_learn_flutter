@@ -1260,7 +1260,7 @@ class _HomePageLecteurState extends State<HomePageLecteur> {
                     Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 16.0),
                       child: Text(
-                        "Citations",
+                        "Derniers commentaires",
                         style: AppTextStyles.sectionTitle,
                       ),
                     ),

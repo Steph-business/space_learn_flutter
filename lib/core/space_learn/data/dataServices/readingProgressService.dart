@@ -56,7 +56,7 @@ class ReadingProgressService {
         return [];
       } else {
         throw Exception(
-          'Failed to fetch reading progressions: ${response.statusCode}',
+          "Votre progression de lecture n'a pas pu être récupérée.",
         );
       }
     } catch (e) {
@@ -220,7 +220,7 @@ class ReadingProgressService {
 
       if (response.statusCode != 200 && response.statusCode != 201) {
         throw Exception(
-          'Failed to update reading progress: ${response.statusCode}',
+          "Votre progression de lecture n'a pas pu être enregistrée.",
         );
       }
     } catch (e) {

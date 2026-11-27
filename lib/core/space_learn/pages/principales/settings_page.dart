@@ -30,6 +30,9 @@ import 'package:space_learn_flutter/core/space_learn/pages/principales/settings/
 import 'package:space_learn_flutter/core/space_learn/pages/principales/settings/notification_settings_page.dart';
 import 'package:space_learn_flutter/core/space_learn/pages/principales/settings/suppression_compte.dart';
 import 'package:space_learn_flutter/core/space_learn/pages/principales/settings/terms_of_use_page.dart';
+import 'package:space_learn_flutter/core/space_learn/pages/principales/remboursements/mes_remboursements_page.dart';
+import 'package:space_learn_flutter/core/space_learn/pages/principales/settings/refund_policy_page.dart';
+import 'package:space_learn_flutter/core/space_learn/pages/principales/settings/mentions_legales_page.dart';
 
 class SettingsPage extends StatefulWidget {
   const SettingsPage({super.key});
@@ -227,6 +230,22 @@ class _SettingsPageState extends State<SettingsPage> {
           },
         ),
 
+        // Section Achats
+        SettingSectionHeader(title: "Achats", accentColor: AppColors.primary),
+        SettingItemTile(
+          icon: Icons.currency_exchange_rounded,
+          title: "Mes remboursements",
+          subtitle: "Suivre vos demandes de remboursement",
+          onTap: () {
+            Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (context) => const MesRemboursementsPage(),
+              ),
+            );
+          },
+        ),
+
         // Section Application
         SettingSectionHeader(
           title: "Application",
@@ -349,6 +368,30 @@ class _SettingsPageState extends State<SettingsPage> {
             Navigator.push(
               context,
               MaterialPageRoute(builder: (context) => const TermsOfUsePage()),
+            );
+          },
+        ),
+        SettingItemTile(
+          icon: Icons.currency_exchange_rounded,
+          title: "Politique de remboursement",
+          subtitle: "Comment une demande est traitée",
+          onTap: () {
+            Navigator.push(
+              context,
+              MaterialPageRoute(builder: (context) => const RefundPolicyPage()),
+            );
+          },
+        ),
+        SettingItemTile(
+          icon: Icons.gavel_rounded,
+          title: "Mentions légales",
+          subtitle: "Éditeur, hébergement, prestataires",
+          onTap: () {
+            Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (context) => const MentionsLegalesPage(),
+              ),
             );
           },
         ),

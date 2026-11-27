@@ -222,7 +222,9 @@ class _StatistiquesLivrePageState extends State<StatistiquesLivrePage> {
                         ),
                         SizedBox(height: 8),
                         Text(
-                          "Prix : ${_enFrancs(book.prix)} FCFA",
+                          book.prix <= 0
+                              ? "Prix : Gratuit"
+                              : "Prix : ${_enFrancs(book.prix)} FCFA",
                           style: TextStyle(
                             fontSize: 14,
                             color: AppColors.textSecondary,

@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
 /// Traduire une panne en phrase lisible.
@@ -69,18 +70,33 @@ String messageDeLaReponse(
   final duServeur = _messageDuCorps(reponse.body);
   if (duServeur != null) return duServeur;
 
+  // AUCUN CODE HTTP À L'ÉCRAN, et des phrases qui disent quoi faire.
+  //
+  // On lisait « Ajout à la bibliothèque impossible (404) ». Les trois
+  // chiffres n'apprennent rien à qui les lit : ils ne disent ni ce qui s'est
+  // passé, ni ce qu'il reste à tenter. Ils restent utiles au développeur —
+  // ils partent dans le journal, pas sur l'écran.
+  //
+  // LE 404 REND DÉSORMAIS LA PHRASE DE L'APPELANT. « Introuvable. » tout
+  // court remplaçait une phrase contextuelle que l'appelant avait écrite
+  // exprès — « Ce livre n'est plus disponible. », « Cette demande n'a pas pu
+  // être chargée. » — par un mot qui ne dit même pas de quoi on parle.
+  debugPrint('Réponse ${reponse.statusCode} : ${reponse.request?.url}');
+
   return switch (reponse.statusCode) {
-    400 => "Demande invalide.",
-    403 => "Vous n'avez pas accès à cette ressource.",
-    404 => "Introuvable.",
-    408 => "Le serveur a mis trop de temps à répondre.",
-    409 => "Cette opération entre en conflit avec un enregistrement existant.",
-    413 => "Fichier trop volumineux.",
+    400 =>
+      "Cette demande n'a pas pu être traitée. Vérifiez les informations "
+          "saisies.",
+    403 => "Vous n'avez pas les droits nécessaires pour cette action.",
+    404 => repli,
+    408 => "Le serveur a mis trop de temps à répondre. Réessayez.",
+    409 => "Cette action entre en conflit avec ce qui est déjà enregistré.",
+    413 => "Ce fichier est trop volumineux.",
     422 => "Ces informations ne peuvent pas être enregistrées telles quelles.",
-    429 => "Trop de tentatives. Patientez un instant.",
+    429 => "Trop de tentatives. Patientez un instant avant de réessayer.",
     >= 500 =>
       "Le service est momentanément indisponible. Réessayez dans un instant.",
-    _ => "$repli (${reponse.statusCode})",
+    _ => repli,
   };
 }
 
@@ -267,6 +283,19 @@ bool _estPresentable(String texte) {
 
   // Une phrase contient des lettres. « 500 » ou « -1 » n'en sont pas une.
   return RegExp(r'[A-Za-zÀ-ÿ]').hasMatch(t);
+}
+
+/// L'échec vient-il du RÉSEAU — et non d'un refus du serveur ?
+///
+/// Un écran en a besoin pour choisir son état : « hors ligne » appelle
+/// « réessayez quand la connexion reviendra », un refus appelle autre chose.
+/// La règle est celle de [messageLisible], rendue publique au lieu d'être
+/// recopiée : deux listes de marqueurs finiraient par diverger.
+bool estHorsReseau(Object? erreur) {
+  if (erreur == null) return false;
+  return erreur is TimeoutException ||
+      erreur is http.ClientException ||
+      _estPanneReseau(erreur.toString());
 }
 
 bool _estPanneReseau(String texte) {

@@ -366,8 +366,8 @@ class UploadService {
       413 when estAvatar => 'Image trop volumineuse',
       413 => 'Fichier trop volumineux',
       _ when estAvatar =>
-        "Échec de l'envoi de la photo (${reponse.statusCode})",
-      _ => "Échec de l'envoi du fichier (${reponse.statusCode})",
+        "La photo n'a pas pu être envoyée. Réessayez dans un instant.",
+      _ => "Le fichier n'a pas pu être envoyé. Réessayez dans un instant.",
     };
   }
 

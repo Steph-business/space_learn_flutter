@@ -696,7 +696,9 @@ class AuthService {
         errorMessage =
             errorData['error'] ?? "Erreur lors de la mise à jour du profil.";
       } catch (_) {
-        errorMessage = "Erreur de mise à jour : Statut ${response.statusCode}";
+        errorMessage =
+            "La mise à jour de votre profil n'a pas abouti. Réessayez "
+            "dans un instant.";
       }
       throw Exception(errorMessage);
     }

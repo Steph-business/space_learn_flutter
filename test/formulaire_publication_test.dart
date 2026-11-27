@@ -47,7 +47,9 @@ void main() {
 
     await _saisir(tester, 'Titre du livre', 'Les secrets de la Web 3');
     await _saisir(tester, 'Description/Synopsis', 'Un guide pratique.');
-    await _saisir(tester, 'Prix (FCFA)', '5220');
+
+    // La tarification est gratuite par défaut.
+    expect(find.textContaining('Ouvrage gratuit'), findsOneWidget);
 
     // L'argumentaire reste vide : c'est le cas qui bloquait.
     final formulaire = tester.state<FormState>(find.byType(Form));
@@ -64,7 +66,6 @@ void main() {
     await _ouvrir(tester);
 
     await _saisir(tester, 'Description/Synopsis', 'Un guide pratique.');
-    await _saisir(tester, 'Prix (FCFA)', '5220');
     // Titre laissé vide.
 
     final formulaire = tester.state<FormState>(find.byType(Form));

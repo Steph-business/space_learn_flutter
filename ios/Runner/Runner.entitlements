@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- LIENS UNIVERSELS (iOS) — le pendant de l'intent-filter Android.
+
+	     Sans ce droit, un lien https://api.spacelearn.store/book/<id> s'ouvre
+	     dans Safari, même si le serveur sert correctement son fichier
+	     d'association : iOS ne demande jamais l'association d'un domaine que
+	     l'application ne revendique pas.
+
+	     Le domaine est le même qu'ailleurs, et les trois doivent s'accorder :
+	       · ici, applinks:<domaine>
+	       · PUBLIC_BASE_URL, côté serveur
+	       · android:host, dans AndroidManifest.xml
+
+	     Le serveur sert la déclaration sur
+	     https://api.spacelearn.store/.well-known/apple-app-site-association
+	     (modules/livre/partage.go, AppleAppSiteAssociation) dès que IOS_APP_IDS
+	     y est renseigné : « <identifiant d'équipe>.<identifiant du paquet> ».
+
+	     CE FICHIER NE SUFFIT PAS S'IL N'EST PAS RATTACHÉ À LA CIBLE. Dans
+	     Xcode : Runner > Signing & Capabilities > + Capability > Associated
+	     Domains. Xcode y pose alors CODE_SIGN_ENTITLEMENTS et reprend ce
+	     fichier. Le droit exige aussi que l'application soit signée par une
+	     équipe de développement Apple. -->
+	<key>com.apple.developer.associated-domains</key>
+	<array>
+		<string>applinks:api.spacelearn.store</string>
+	</array>
+</dict>
+</plist>

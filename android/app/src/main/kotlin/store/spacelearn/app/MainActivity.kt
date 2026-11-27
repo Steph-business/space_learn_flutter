@@ -1,4 +1,4 @@
-package com.example.space_learn_flutter
+package store.spacelearn.app
 
 import com.ryanheise.audioservice.AudioServiceActivity
 

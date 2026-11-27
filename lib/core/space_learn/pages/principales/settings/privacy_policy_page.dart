@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
-import 'package:space_learn_flutter/core/themes/app_colors.dart';
+import 'package:space_learn_flutter/core/space_learn/pages/principales/settings/page_legale.dart';
 import 'package:space_learn_flutter/core/utils/contact.dart';
 
 /// LA PAGE DE CONFIDENTIALITÉ, ET CE QU'ELLE DISAIT DE FAUX.
@@ -40,9 +39,24 @@ import 'package:space_learn_flutter/core/utils/contact.dart';
 /// reviendra AVEC elle.
 ///
 /// LE TROISIÈME : trois paragraphes de remplissage là où le site porte une
-/// vraie politique en cinq sections. Le texte ci-dessous est celui du site
+/// vraie politique. Le texte ci-dessous est celui du site
 /// (`Stepace_learn_web/src/app/politique-de-confidentialite/page.tsx`), moins
 /// la même phrase fausse sur le chiffrement, qui y figurait aussi.
+///
+/// SECTIONS 5 À 8, AJOUTÉES LE 21 SEPTEMBRE 2026, en même temps que sur le
+/// site : paiements et remboursements, prestataires, stockage, conservation.
+/// Deux d'entre elles sont ADAPTÉES AU TÉLÉPHONE, parce que les faits y
+/// diffèrent :
+///   6 — l'application télécharge ses POLICES chez Google Fonts (le paquet
+///       `google_fonts`, sans police embarquée), là où le site n'y charge que
+///       ses icônes ;
+///   7 — ce que l'application garde sur le téléphone : la session dans le
+///       coffre du système (TokenStorage), les préférences
+///       (SharedPreferences), les livres téléchargés (BookCacheService) — et
+///       ce que la déconnexion en efface (SessionService.terminer).
+/// La section 2 nomme aussi ce que la connexion avec Google transmet — nom,
+/// adresse, photo (space_learn_auth, service/google_identite.go) —, sur le
+/// site comme ici.
 ///
 /// POURQUOI RECOPIER PLUTÔT QUE POINTER. Un lien vers la politique en ligne
 /// serait la bonne réponse — une source unique, corrigible sans reconstruire
@@ -53,167 +67,176 @@ class PrivacyPolicyPage extends StatelessWidget {
   const PrivacyPolicyPage({super.key});
 
   /// La date que porte la politique du site. Les deux doivent rester d'accord.
-  static const String _derniereMiseAJour = "22 juillet 2026";
+  static const String _derniereMiseAJour = "21 septembre 2026";
 
   @override
   Widget build(BuildContext context) {
-    AppColors.suivreLeTheme(context);
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    return Scaffold(
-      backgroundColor: isDark
-          ? AppColors.scaffoldBackground
-          : const Color.fromARGB(255, 250, 249, 246),
-      appBar: AppBar(
-        backgroundColor: AppColors.scaffoldBackground,
-        elevation: 0,
-        leading: IconButton(
-          icon: Icon(Icons.arrow_back, color: AppColors.accentInk),
-          onPressed: () => Navigator.of(context).pop(),
+    return const PageLegale(
+      titreBarre: "Confidentialité",
+      titre: "Politique de confidentialité",
+      miseAJour: _derniereMiseAJour,
+      sections: [
+        SectionLegale(
+          titre: "1. Introduction",
+          corps:
+              "La présente politique s'applique au site Space Learn et à ses "
+              "applications mobiles. Elle décrit les données que nous "
+              "recueillons, l'usage que nous en faisons, et les droits dont "
+              "vous disposez sur elles.",
         ),
-        title: Text(
-          "Confidentialité",
-          style: GoogleFonts.poppins(
-            color: isDark ? Colors.white : AppColors.accentInk,
-            fontWeight: FontWeight.bold,
-            fontSize: 18,
-          ),
+        SectionLegale(
+          titre: "2. Données collectées",
+          corps:
+              "Compte : nom complet, adresse électronique, rôle (lecteur ou "
+              "auteur) et identifiant de profil.\n\n"
+              "Connexion avec Google, si vous la choisissez : Google nous "
+              "transmet votre nom, votre adresse électronique et, s'il y en a "
+              "une, votre photo de profil. Nous ne recevons pas votre mot de "
+              "passe Google.\n\n"
+              "Lecture : progression, marque-pages, ouvrages ajoutés à votre "
+              "bibliothèque et historique d'activité.\n\n"
+              "Paiement : les références de transaction CinetPay et Mobile "
+              "Money. Aucune coordonnée bancaire brute n'est conservée sur "
+              "nos serveurs.",
         ),
-      ),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          Text(
-            "Politique de confidentialité",
-            style: GoogleFonts.poppins(
-              fontSize: 22,
-              fontWeight: FontWeight.bold,
-              color: AppColors.textPrimary,
+        SectionLegale(
+          titre: "3. Conservation et sécurité",
+          // CE QUI EST ÉCRIT ICI DOIT ÊTRE VÉRIFIABLE DANS LE CODE.
+          //
+          // L'empreinte du mot de passe : space_learn_auth, bcrypt à
+          // l'inscription comme au changement. Les coordonnées de paiement :
+          // le parcours passe par CinetPay, qui les reçoit directement — le
+          // serveur ne voit qu'un identifiant de transaction.
+          //
+          // RIEN sur le transport, tant qu'il n'est pas chiffré : voir
+          // l'en-tête de ce fichier.
+          corps:
+              "Votre mot de passe n'est jamais conservé en clair : nos "
+              "serveurs n'en gardent qu'une empreinte irréversible, et "
+              "personne — nous compris — ne peut le relire.\n\n"
+              "Les paiements sont traités par CinetPay : vos coordonnées de "
+              "paiement lui sont remises directement et ne transitent pas "
+              "par nos serveurs, qui n'en conservent que la référence de "
+              "transaction.\n\n"
+              "Vos données ne sont ni vendues ni communiquées à des tiers à "
+              "des fins publicitaires.",
+        ),
+        SectionLegale(
+          titre: "4. Suppression de compte et droit d'effacement",
+          corps:
+              "Vous disposez d'un droit d'accès, de rectification et "
+              "d'effacement de vos données. La suppression se demande depuis "
+              "les Réglages, dans l'application comme sur le site.\n\n"
+              "La fermeture prend effet immédiatement. Vos données "
+              "personnelles sont effacées trente jours plus tard ; d'ici là, "
+              "vous reconnecter annule la suppression.\n\n"
+              "S'il vous reste une somme à percevoir, l'effacement est "
+              "retenu jusqu'à son versement : une créance ne s'éteint pas "
+              "avec le compte.",
+        ),
+        SectionLegale(
+          titre: "5. Paiements et remboursements",
+          corps:
+              "Pour chaque achat, nous conservons le livre acheté, le montant, "
+              "la date et la référence de transaction fournie par CinetPay. "
+              "Ces informations prouvent votre achat et vous donnent accès au "
+              "livre.\n\n"
+              "Si vous demandez un remboursement, nous conservons le motif que "
+              "vous avez écrit, les montants demandés, accordés et remboursés, "
+              "le moyen de versement, la référence de l'opération et "
+              "l'historique des étapes. Ces informations servent à traiter "
+              "votre demande et à tenir une comptabilité exacte de l'argent "
+              "rendu.\n\n"
+              "Pour les auteurs, nous conservons le numéro Mobile Money vers "
+              "lequel leurs gains sont versés, ainsi que l'historique des "
+              "ventes et des virements.",
+        ),
+        SectionLegale(
+          titre: "6. Prestataires",
+          corps:
+              "Certaines données sont traitées pour notre compte par des "
+              "prestataires, uniquement pour ce qui est nécessaire au service :",
+          enPlus: [
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                PuceLegale(
+                  "CinetPay — le traitement des paiements et des virements ;",
+                ),
+                PuceLegale(
+                  "Supabase — le stockage des fichiers des livres, des "
+                  "couvertures et des photos de profil ;",
+                ),
+                PuceLegale(
+                  "Google Fonts — le téléchargement des polices de caractères "
+                  "de l'application, qui reçoit à ce titre l'adresse IP de "
+                  "votre téléphone.",
+                ),
+              ],
             ),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            "Dernière mise à jour : $_derniereMiseAJour — plateforme et "
-            "applications Space Learn.",
-            style: GoogleFonts.poppins(
-              fontSize: 12.5,
-              color: AppColors.textSecondary,
+            ParagrapheLegal(
+              "Nous ne vendons pas vos données et ne les communiquons à aucun "
+              "tiers à des fins publicitaires.",
             ),
-          ),
-          const SizedBox(height: 28),
-
-          _Section(
-            titre: "1. Introduction",
-            corps:
-                "La présente politique s'applique au site Space Learn et à ses "
-                "applications mobiles. Elle décrit les données que nous "
-                "recueillons, l'usage que nous en faisons, et les droits dont "
-                "vous disposez sur elles.",
-          ),
-          _Section(
-            titre: "2. Données collectées",
-            corps:
-                "Compte : nom complet, adresse électronique, rôle (lecteur ou "
-                "auteur) et identifiant de profil.\n\n"
-                "Lecture : progression, marque-pages, ouvrages ajoutés à votre "
-                "bibliothèque et historique d'activité.\n\n"
-                "Paiement : les références de transaction CinetPay et Mobile "
-                "Money. Aucune coordonnée bancaire brute n'est conservée sur "
-                "nos serveurs.",
-          ),
-          _Section(
-            titre: "3. Conservation et sécurité",
-            // CE QUI EST ÉCRIT ICI DOIT ÊTRE VÉRIFIABLE DANS LE CODE.
-            //
-            // L'empreinte du mot de passe : space_learn_auth, bcrypt à
-            // l'inscription comme au changement. Les coordonnées de paiement :
-            // le parcours passe par CinetPay, qui les reçoit directement — le
-            // serveur ne voit qu'un identifiant de transaction.
-            //
-            // RIEN sur le transport, tant qu'il n'est pas chiffré : voir
-            // l'en-tête de ce fichier.
-            corps:
-                "Votre mot de passe n'est jamais conservé en clair : nos "
-                "serveurs n'en gardent qu'une empreinte irréversible, et "
-                "personne — nous compris — ne peut le relire.\n\n"
-                "Les paiements sont traités par CinetPay : vos coordonnées de "
-                "paiement lui sont remises directement et ne transitent pas "
-                "par nos serveurs, qui n'en conservent que la référence de "
-                "transaction.\n\n"
-                "Vos données ne sont ni vendues ni communiquées à des tiers à "
-                "des fins publicitaires.",
-          ),
-          _Section(
-            titre: "4. Suppression de compte et droit d'effacement",
-            corps:
-                "Vous disposez d'un droit d'accès, de rectification et "
-                "d'effacement de vos données. La suppression se demande depuis "
-                "les Réglages, dans l'application comme sur le site.\n\n"
-                "La fermeture prend effet immédiatement. Vos données "
-                "personnelles sont effacées trente jours plus tard ; d'ici là, "
-                "vous reconnecter annule la suppression.\n\n"
-                "S'il vous reste une somme à percevoir, l'effacement est "
-                "retenu jusqu'à son versement : une créance ne s'éteint pas "
-                "avec le compte.",
-          ),
-          _Section(
-            titre: "5. Contact",
-            corps:
-                "Pour toute question sur vos données, ou pour exercer l'un de "
-                "ces droits, écrivez-nous à $adresseContact depuis l'adresse "
-                "associée à votre compte.",
-            dernier: true,
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// Un titre et son texte, au même gabarit partout.
-class _Section extends StatelessWidget {
-  const _Section({
-    required this.titre,
-    required this.corps,
-    this.dernier = false,
-  });
-
-  final String titre;
-  final String corps;
-  final bool dernier;
-
-  @override
-  Widget build(BuildContext context) {
-    AppColors.suivreLeTheme(context);
-    /* L'appel passe AVANT ce commentaire, et ce n'est pas du style : la
-       règle 6 de `coherence_couleurs_test` cherche `suivreLeTheme` dans les
-       200 premiers caractères qui suivent l'ouverture du `build`, et un
-       paragraphe posé devant l'en pousse dehors. Sans cet abonnement, un
-       widget garde la palette du rendu où il est né et reste sombre après un
-       passage en clair — c'est ce test qui a rattrapé l'oubli. */
-    return Padding(
-      padding: EdgeInsets.only(bottom: dernier ? 24 : 26),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            titre,
-            style: GoogleFonts.poppins(
-              fontSize: 15.5,
-              fontWeight: FontWeight.bold,
-              color: AppColors.textPrimary,
+          ],
+        ),
+        SectionLegale(
+          titre: "7. Stockage sur votre téléphone",
+          corps:
+              "L'application ne dépose aucun cookie et n'utilise aucun outil "
+              "de mesure d'audience ni de publicité. Elle conserve sur votre "
+              "téléphone :",
+          enPlus: [
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                PuceLegale(
+                  "votre session, dans le coffre chiffré du système "
+                  "(Keystore sur Android, Keychain sur iOS) ;",
+                ),
+                PuceLegale(
+                  "vos préférences d'affichage, de lecture et de "
+                  "notification ;",
+                ),
+                PuceLegale(
+                  "les livres que vous avez téléchargés pour les lire hors "
+                  "connexion.",
+                ),
+              ],
             ),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            corps,
-            style: GoogleFonts.poppins(
-              fontSize: 13.5,
-              height: 1.6,
-              color: AppColors.textSecondary,
+            ParagrapheLegal(
+              "La déconnexion efface la session et les livres téléchargés. "
+              "Les préférences d'affichage restent attachées au téléphone.\n\n"
+              "Le paiement se fait sur la page de CinetPay, qui s'ouvre dans "
+              "l'application. Cette page relève de CinetPay, qui peut y "
+              "utiliser ses propres cookies selon sa propre politique.",
             ),
-          ),
-        ],
-      ),
+          ],
+        ),
+        SectionLegale(
+          titre: "8. Durée de conservation",
+          corps:
+              "Tant que votre compte est ouvert, vos données sont conservées "
+              "pour vous rendre le service. Après la fermeture du compte, vos "
+              "données personnelles sont effacées dans les conditions "
+              "décrites à l'article 4.",
+          enPlus: [
+            DecisionAValider(
+              "la durée de conservation des justificatifs de paiement et de "
+              "remboursement après la fermeture d'un compte, qui peut être "
+              "imposée par des obligations comptables ou fiscales, doit être "
+              "fixée avec un conseil juridique.",
+            ),
+          ],
+        ),
+        SectionLegale(
+          titre: "9. Contact",
+          corps:
+              "Pour toute question sur vos données, ou pour exercer l'un de "
+              "ces droits, écrivez-nous à $adresseContact depuis l'adresse "
+              "associée à votre compte.",
+        ),
+      ],
     );
   }
 }

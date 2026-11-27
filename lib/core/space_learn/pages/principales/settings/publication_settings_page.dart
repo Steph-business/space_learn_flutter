@@ -198,9 +198,7 @@ class _PublicationSettingsPageState extends State<PublicationSettingsPage> {
                       ),
                       child: Text(
                         "Réessayer",
-                        style: GoogleFonts.poppins(
-                          fontWeight: FontWeight.w600,
-                        ),
+                        style: GoogleFonts.poppins(fontWeight: FontWeight.w600),
                       ),
                     ),
                   ],

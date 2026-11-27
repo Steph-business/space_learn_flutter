@@ -83,12 +83,16 @@ void main() {
     );
   });
 
-  testWidgets('un livre gratuit porte son étiquette et son prix', (
-    tester,
-  ) async {
+  testWidgets('un livre gratuit ne le dit qu\'une fois', (tester) async {
     await poser(tester, livre(prix: 0), largeur: 160);
+
+    // La pastille du haut, et elle seule.
     expect(find.text('GRATUIT'), findsOneWidget);
-    expect(find.text('Gratuit'), findsOneWidget);
+    expect(
+      find.text('Gratuit'),
+      findsNothing,
+      reason: 'le mot figurait deux fois sur la même vignette',
+    );
     // Surtout pas « 0 FCFA », qui se lit comme un prix oublié.
     expect(find.textContaining('FCFA'), findsNothing);
   });

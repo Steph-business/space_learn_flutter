@@ -32,7 +32,7 @@ if (keystoreConfigure) {
 }
 
 android {
-    namespace = "com.example.space_learn_flutter"
+    namespace = "store.spacelearn.app"
     compileSdk = 36  
     ndkVersion = "27.0.12077973"
 
@@ -53,7 +53,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.example.space_learn_flutter"
+        applicationId = "store.spacelearn.app"
         minSdk = 24
         targetSdk = 36
         versionCode = flutterVersionCode.toInt()

@@ -32,6 +32,7 @@ import 'package:space_learn_flutter/core/space_learn/pages/widgets/communaute/ev
 import 'package:space_learn_flutter/core/space_learn/pages/widgets/details/book_detail_page.dart';
 import 'package:space_learn_flutter/core/space_learn/pages/principales/settings/payout_info_page.dart';
 import 'package:space_learn_flutter/core/space_learn/pages/principales/settings/sales_report_page.dart';
+import 'package:space_learn_flutter/core/space_learn/pages/principales/remboursements/mes_remboursements_page.dart';
 
 class NotificationService {
   final http.Client client;
@@ -231,15 +232,30 @@ class NotificationService {
       );
       // Poussée à l'instant, sans réseau : le verdict est certain.
       return true;
-    } else if (type == 'auteur_retrait' || type == 'auteur_retrait_echoue') {
+    } else if (type == 'auteur_retrait' ||
+        type == 'auteur_retrait_echoue' ||
+        type == 'auteur_vente_remboursee') {
       // « Votre demande de retrait est enregistrée » et « nous renonçons, votre
       // argent vous est revenu » se lisent sur l'écran des gains : c'est le
       // seul qui montre le solde, la ligne du retrait, son statut et le motif
       // que le serveur y a écrit (`derniere_erreur`). Même repli que
       // ci-dessus, même correction, même destination que le site.
+      //
+      // « Une vente a été remboursée » aussi : la part reprise se lit sur le
+      // solde. Sans cette ligne, le type — il contient « vente » — tombait
+      // dans la branche suivante, qui prend un rôle absent pour « lecteur »
+      // et ouvrait la bibliothèque de lecture.
       Navigator.push(
         context,
         MaterialPageRoute(builder: (context) => const SalesReportPage()),
+      );
+      return true;
+    } else if (type.startsWith('remboursement')) {
+      // Demande reçue, refusée, versée, versement à renouveler : tout se suit
+      // sur la même page, où chaque demande montre son état et son historique.
+      Navigator.push(
+        context,
+        MaterialPageRoute(builder: (context) => const MesRemboursementsPage()),
       );
       return true;
     } else if (type.contains('paiement') ||

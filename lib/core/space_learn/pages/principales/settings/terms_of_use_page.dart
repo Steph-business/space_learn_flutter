@@ -1,111 +1,217 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
-import 'package:space_learn_flutter/core/themes/app_colors.dart';
+import 'package:space_learn_flutter/core/space_learn/pages/principales/settings/mentions_legales_page.dart';
+import 'package:space_learn_flutter/core/space_learn/pages/principales/settings/page_legale.dart';
+import 'package:space_learn_flutter/core/space_learn/pages/principales/settings/refund_policy_page.dart';
+import 'package:space_learn_flutter/core/utils/contact.dart';
 
+/// CONDITIONS GÉNÉRALES D'UTILISATION — le texte du site
+/// (Stepace_learn_web, src/app/conditions/page.tsx).
+///
+/// L'ANCIENNE VERSION DE CET ÉCRAN tenait en cinq paragraphes génériques,
+/// datés de juillet 2026, sans un mot sur les achats, les paiements, les
+/// auteurs ni les remboursements — et elle ne disait pas la même chose que le
+/// site. Un même service ne peut pas avoir deux contrats selon l'écran où on
+/// le lit.
+///
+/// CHAQUE CHIFFRE VIENT DU CODE (space_learn_livres), relu le 21 septembre
+/// 2026 :
+///   prix minimum 2 000 FCFA          utils/extrait.go
+///   commission 20 %                  modules/reversement/service.go
+///   retrait dès 1 000 FCFA, 0 frais  modules/reversement/service.go
+///   carence de 24 h                  modules/reversement/service.go
+///   manuscrit de 10 pages minimum    PAGES_MINIMUM_PUBLICATION
+/// Ils sont réglables par configuration : les changer en production impose de
+/// changer ce texte — ici ET sur le site.
 class TermsOfUsePage extends StatelessWidget {
   const TermsOfUsePage({super.key});
 
   @override
   Widget build(BuildContext context) {
-    AppColors.suivreLeTheme(context);
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    return Scaffold(
-      backgroundColor: isDark
-          ? AppColors.scaffoldBackground
-          : Color.fromARGB(255, 250, 249, 246),
-      appBar: AppBar(
-        backgroundColor: AppColors.scaffoldBackground,
-        elevation: 0,
-        leading: IconButton(
-          icon: Icon(Icons.arrow_back, color: AppColors.accentInk),
-          onPressed: () => Navigator.of(context).pop(),
+    return PageLegale(
+      titreBarre: "Conditions d'utilisation",
+      titre: "Conditions générales d'utilisation",
+      miseAJour: "21 septembre 2026",
+      sections: [
+        const SectionLegale(
+          titre: "1. Objet",
+          corps:
+              "Space Learn est une plateforme de découverte, d'achat, de "
+              "lecture et de publication de livres numériques. Les présentes "
+              "conditions régissent l'utilisation du site et des applications "
+              "mobiles Space Learn, par les lecteurs comme par les auteurs. "
+              "Utiliser le service implique de les accepter.",
         ),
-        title: Text(
-          "Conditions d'utilisation",
-          style: GoogleFonts.poppins(
-            color: isDark ? Colors.white : AppColors.accentInk,
-            fontWeight: FontWeight.bold,
-            fontSize: 18,
-          ),
+        const SectionLegale(
+          titre: "2. Le compte",
+          corps:
+              "La création d'un compte est gratuite. Elle demande une adresse "
+              "électronique valide, vérifiée par un code, ou une connexion par "
+              "Google. Vous vous engagez à fournir des informations exactes et "
+              "à garder votre mot de passe confidentiel : toute action faite "
+              "depuis votre compte est réputée faite par vous.\n\n"
+              "Chaque compte est personnel. Vous choisissez à l'inscription un "
+              "profil de lecteur ou d'auteur, que vous pouvez changer ensuite.\n\n"
+              "Vous pouvez fermer votre compte à tout moment depuis vos "
+              "réglages. La fermeture est immédiate ; vos données personnelles "
+              "sont effacées trente jours plus tard, et vous reconnecter "
+              "pendant ce délai annule la fermeture. Un compte auquel il reste "
+              "de l'argent à verser n'est pas effacé avant ce versement.",
         ),
-      ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              "Conditions d'Utilisation",
-              style: GoogleFonts.poppins(
-                fontSize: 22,
-                fontWeight: FontWeight.bold,
-                color: AppColors.textPrimary,
-              ),
-            ),
-            SizedBox(height: 16),
-            Text(
-              "Dernière mise à jour : Juillet 2026",
-              style: GoogleFonts.poppins(
-                fontSize: 14,
-                color: isDark ? AppColors.textHint : Colors.black54,
-              ),
-            ),
-            SizedBox(height: 24),
-            _buildSection(
-              isDark,
-              "1. Acceptation des conditions",
-              "En accédant et en utilisant l'application SpaceLearn, vous acceptez de vous conformer aux présentes conditions d'utilisation. Si vous n'êtes pas d'accord avec une partie de ces conditions, veuillez ne pas utiliser l'application.",
-            ),
-            SizedBox(height: 20),
-            _buildSection(
-              isDark,
-              "2. Utilisation du service",
-              "SpaceLearn offre une plateforme pour les lecteurs et les écrivains. Vous vous engagez à utiliser le service uniquement à des fins légales et d'une manière qui ne porte pas atteinte aux droits de tiers ou qui n'entrave pas l'utilisation du service par des tiers.",
-            ),
-            SizedBox(height: 20),
-            _buildSection(
-              isDark,
-              "3. Propriété intellectuelle",
-              "Tout le contenu publié sur la plateforme par les auteurs reste leur propriété intellectuelle. Les utilisateurs s'engagent à ne pas reproduire, distribuer ou modifier ce contenu sans l'autorisation expresse de l'auteur.",
-            ),
-            SizedBox(height: 20),
-            _buildSection(
-              isDark,
-              "4. Comptes utilisateurs",
-              "Vous êtes responsable du maintien de la confidentialité de votre compte et de votre mot de passe, ainsi que de la restriction de l'accès à votre appareil. Vous acceptez la responsabilité de toutes les activités qui se produisent sous votre compte.",
-            ),
-            SizedBox(height: 20),
-            _buildSection(
-              isDark,
-              "5. Modifications des conditions",
-              "SpaceLearn se réserve le droit de modifier ces conditions à tout moment. Les modifications entreront en vigueur dès leur publication sur la plateforme. Votre utilisation continue de l'application constitue votre acceptation des nouvelles conditions.",
+        const SectionLegale(
+          titre: "3. Acheter et lire",
+          corps:
+              "Chaque livre payant propose un aperçu gratuit, tiré de ses "
+              "premières pages, pour décider avant d'acheter. Le prix affiché "
+              "est celui qui est facturé.\n\n"
+              "Un livre acheté entre dans votre bibliothèque et y reste. Il "
+              "peut en être retiré dans un seul cas : s'il vous est "
+              "intégralement remboursé (voir l'article 5). Il est destiné à "
+              "votre usage personnel : vous ne pouvez ni le copier, ni le "
+              "partager, ni le revendre.",
+        ),
+        const SectionLegale(
+          titre: "4. Paiements",
+          corps:
+              "Les paiements sont traités par CinetPay, notre prestataire : "
+              "Mobile Money et cartes bancaires, selon ce que propose sa page "
+              "de paiement. Vos coordonnées de paiement lui sont remises "
+              "directement ; nos serveurs n'en conservent que la référence de "
+              "transaction.\n\n"
+              "Un livre ne vous est remis qu'une fois le paiement confirmé par "
+              "l'opérateur. Un paiement qui n'aboutit pas n'est pas débité par "
+              "Space Learn ; vous en êtes prévenu et pouvez réessayer.",
+        ),
+        SectionLegale(
+          titre: "5. Remboursements",
+          corps:
+              "Vous pouvez demander le remboursement d'un achat. Chaque demande "
+              "est examinée par notre équipe, qui peut l'accepter en tout ou en "
+              "partie, ou la refuser en indiquant son motif. Un remboursement "
+              "intégral retire le livre de votre bibliothèque. Les modalités "
+              "complètes figurent dans la politique de remboursement.",
+          enPlus: [
+            LienLegal(
+              libelle: "Politique de remboursement",
+              vers: (_) => const RefundPolicyPage(),
             ),
           ],
         ),
-      ),
-    );
-  }
-
-  Widget _buildSection(bool isDark, String title, String content) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          title,
-          style: GoogleFonts.poppins(
-            fontSize: 16,
-            fontWeight: FontWeight.bold,
-            color: AppColors.textPrimary,
-          ),
+        const SectionLegale(
+          titre: "6. Publier en tant qu'auteur",
+          corps:
+              "En publiant un livre, vous déclarez en détenir les droits, ou "
+              "être autorisé à le diffuser. Vous restez propriétaire de votre "
+              "œuvre ; vous accordez à Space Learn le droit de la présenter, "
+              "d'en diffuser un aperçu gratuit et de la vendre sur la "
+              "plateforme.\n\n"
+              "Un livre payant ne peut être proposé à moins de 2 000 FCFA ; "
+              "vous pouvez aussi le publier gratuitement. Un manuscrit doit "
+              "compter au moins dix pages pour être mis en vente, et un même "
+              "fichier ne peut pas être vendu sous deux titres différents.\n\n"
+              "La plateforme retient une commission de 20 % sur chaque vente. "
+              "Le reste est porté au crédit de votre solde dès que le paiement "
+              "est confirmé. Vous pouvez en demander le virement vers votre "
+              "numéro Mobile Money à partir de 1 000 FCFA, sans frais. Après un "
+              "changement de ce numéro, les virements sont suspendus "
+              "vingt-quatre heures : c'est une protection contre le "
+              "détournement de vos gains.\n\n"
+              "Quand une vente est remboursée à son acheteur, la part que vous "
+              "aviez perçue sur cette vente est retirée de votre solde, en "
+              "proportion du montant remboursé.",
         ),
-        SizedBox(height: 8),
-        Text(
-          content,
-          style: GoogleFonts.poppins(
-            fontSize: 14,
-            height: 1.6,
-            color: isDark ? AppColors.textSecondary : Colors.black87,
-          ),
+        const SectionLegale(
+          titre: "7. Ce qui est interdit",
+          enPlus: [
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                PuceLegale(
+                  "publier une œuvre dont vous ne détenez pas les droits ;",
+                ),
+                PuceLegale("copier, diffuser ou revendre un livre acheté ;"),
+                PuceLegale(
+                  "publier des contenus illicites, haineux, harcelants, ou "
+                  "portant atteinte à la vie privée d'autrui, dans les livres "
+                  "comme dans les avis, les salons de discussion et les "
+                  "messages ;",
+                ),
+                PuceLegale("usurper l'identité d'une autre personne ;"),
+                PuceLegale(
+                  "chercher à contourner la sécurité du service, à accéder aux "
+                  "données d'autrui ou à perturber son fonctionnement ;",
+                ),
+                PuceLegale(
+                  "obtenir un remboursement de manière abusive, notamment en "
+                  "demandant le remboursement d'un livre acheté dans ce seul "
+                  "but.",
+                ),
+              ],
+            ),
+          ],
+        ),
+        const SectionLegale(
+          titre: "8. Suspension et fermeture de compte",
+          corps:
+              "En cas de manquement aux présentes conditions, Space Learn peut "
+              "retirer un contenu, suspendre un compte ou le fermer. Un livre "
+              "retiré n'est plus proposé à la vente ; il n'est pas supprimé et "
+              "peut être rétabli.",
+          enPlus: [
+            DecisionAValider(
+              "la procédure applicable avant une suspension — avertissement "
+              "préalable, délai de réponse, voie de recours — et le sort des "
+              "sommes dues à un auteur dont le compte est fermé pour "
+              "manquement restent à définir.",
+            ),
+          ],
+        ),
+        const SectionLegale(
+          titre: "9. Propriété intellectuelle",
+          corps:
+              "Les livres, couvertures et textes publiés restent la propriété "
+              "de leurs auteurs. La marque, le logo et l'interface de Space "
+              "Learn appartiennent à son éditeur. Toute reproduction non "
+              "autorisée est interdite.",
+        ),
+        const SectionLegale(
+          titre: "10. Responsabilité",
+          corps:
+              "Space Learn met tout en œuvre pour assurer la disponibilité du "
+              "service et la conservation de vos achats, sans pouvoir garantir "
+              "une disponibilité ininterrompue. Chaque auteur est responsable "
+              "du contenu qu'il publie.",
+          enPlus: [
+            DecisionAValider(
+              "l'étendue et les limites de la responsabilité de l'éditeur "
+              "dépendent du droit applicable : elles doivent être rédigées avec "
+              "un conseil juridique. Aucune limitation n'est affirmée ici tant "
+              "que ce travail n'est pas fait.",
+            ),
+          ],
+        ),
+        const SectionLegale(
+          titre: "11. Modification des conditions",
+          corps:
+              "Ces conditions peuvent évoluer. La date de dernière mise à jour "
+              "figure en tête de page ; une modification importante vous sera "
+              "signalée.",
+        ),
+        SectionLegale(
+          titre: "12. Droit applicable et contact",
+          enPlus: [
+            const ACompleter(
+              libelle: "Droit applicable et juridiction compétente",
+              quoi: "droit applicable et tribunal compétent",
+            ),
+            const ParagrapheLegal(
+              "Pour toute question, écrivez-nous à $adresseContact. Les "
+              "informations sur l'éditeur figurent dans les mentions légales.",
+            ),
+            LienLegal(
+              libelle: "Mentions légales",
+              vers: (_) => const MentionsLegalesPage(),
+            ),
+          ],
         ),
       ],
     );

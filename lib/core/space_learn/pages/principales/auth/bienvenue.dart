@@ -1,8 +1,11 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import 'package:space_learn_flutter/core/themes/app_colors.dart';
 import 'package:space_learn_flutter/core/themes/app_dimensions.dart';
+import 'package:space_learn_flutter/core/space_learn/pages/principales/settings/privacy_policy_page.dart';
+import 'package:space_learn_flutter/core/space_learn/pages/principales/settings/terms_of_use_page.dart';
 
 import 'login.dart';
 import 'profil.dart';
@@ -16,8 +19,40 @@ import 'profil.dart';
 /// L'écran présente d'abord ce qu'est Space Learn, puis propose deux chemins.
 /// Le choix du profil arrive plus tard, au moment où il sert vraiment : juste
 /// avant de créer le compte.
-class BienvenuePage extends StatelessWidget {
+class BienvenuePage extends StatefulWidget {
   const BienvenuePage({super.key});
+
+  @override
+  State<BienvenuePage> createState() => _BienvenuePageState();
+}
+
+class _BienvenuePageState extends State<BienvenuePage> {
+  late final TapGestureRecognizer _termsRecognizer;
+  late final TapGestureRecognizer _privacyRecognizer;
+
+  @override
+  void initState() {
+    super.initState();
+    _termsRecognizer = TapGestureRecognizer()
+      ..onTap = () {
+        Navigator.of(context).push(
+          MaterialPageRoute(builder: (_) => const TermsOfUsePage()),
+        );
+      };
+    _privacyRecognizer = TapGestureRecognizer()
+      ..onTap = () {
+        Navigator.of(context).push(
+          MaterialPageRoute(builder: (_) => const PrivacyPolicyPage()),
+        );
+      };
+  }
+
+  @override
+  void dispose() {
+    _termsRecognizer.dispose();
+    _privacyRecognizer.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -47,7 +82,7 @@ class BienvenuePage extends StatelessWidget {
                       Center(
                         child: Image.asset(
                           'asset/logo_sp.png',
-                          width: 130,
+                          width: 110,
                           fit: BoxFit.contain,
                         ),
                       ),
@@ -56,7 +91,7 @@ class BienvenuePage extends StatelessWidget {
 
                       // ── Accroche ──────────────────────────────────────────
                       Text(
-                        'La bibliothèque des auteurs\nafricains, dans votre poche.',
+                        'La bibliothèque des auteurs, dans votre poche.',
                         textAlign: TextAlign.center,
                         style: GoogleFonts.poppins(
                           fontSize: 16,
@@ -69,7 +104,7 @@ class BienvenuePage extends StatelessWidget {
                       const SizedBox(height: 6),
 
                       Text(
-                        'Lisez, publiez et payez en toute simplicité.',
+                        'Lisez, publiez et échangez en toute liberté.',
                         textAlign: TextAlign.center,
                         style: GoogleFonts.poppins(
                           fontSize: 13,
@@ -82,22 +117,24 @@ class BienvenuePage extends StatelessWidget {
 
                       // ── Promesses ─────────────────────────────────────────
                       const _Promesse(
-                        icone: Icons.download_done_rounded,
-                        titre: 'Lisez partout',
-                        detail: 'Vos livres restent lisibles hors connexion',
-                      ),
-                      const SizedBox(height: 12),
-                      const _Promesse(
                         icone: Icons.auto_stories_rounded,
-                        titre: 'Publiez vos œuvres',
+                        titre: 'Lisez en toute liberté',
                         detail:
-                            'Suivez vos ventes et vos lecteurs au jour le jour',
+                            'À votre rythme, sans pression, en ligne comme hors connexion',
                       ),
                       const SizedBox(height: 12),
                       const _Promesse(
-                        icone: Icons.verified_user_rounded,
-                        titre: 'Payez en toute sécurité',
-                        detail: 'Orange Money, MTN, Moov et Wave',
+                        icone: Icons.edit_note_rounded,
+                        titre: 'Partagez votre plume',
+                        detail:
+                            'Publiez vos œuvres simplement et touchez des lecteurs passionnés',
+                      ),
+                      const SizedBox(height: 12),
+                      const _Promesse(
+                        icone: Icons.forum_rounded,
+                        titre: 'Échangez autour des livres',
+                        detail:
+                            'Discutez avec l’auteur et les autres lecteurs à tout moment',
                       ),
 
                       const Spacer(flex: 3),
@@ -173,13 +210,39 @@ class BienvenuePage extends StatelessWidget {
 
                       const SizedBox(height: AppDimensions.spaceSm),
 
-                      Text(
-                        "En continuant, vous acceptez nos conditions d'utilisation.",
+                      Text.rich(
                         textAlign: TextAlign.center,
-                        style: GoogleFonts.poppins(
-                          fontSize: 11,
-                          height: 1.4,
-                          color: AppColors.textHint,
+                        TextSpan(
+                          style: GoogleFonts.poppins(
+                            fontSize: 11,
+                            height: 1.5,
+                            color: AppColors.textHint,
+                          ),
+                          children: [
+                            const TextSpan(
+                              text: "En continuant, vous acceptez nos ",
+                            ),
+                            TextSpan(
+                              text: "conditions d'utilisation",
+                              style: TextStyle(
+                                color: AppColors.accentInk,
+                                fontWeight: FontWeight.w600,
+                                decoration: TextDecoration.underline,
+                              ),
+                              recognizer: _termsRecognizer,
+                            ),
+                            const TextSpan(text: " et notre "),
+                            TextSpan(
+                              text: "politique de confidentialité",
+                              style: TextStyle(
+                                color: AppColors.accentInk,
+                                fontWeight: FontWeight.w600,
+                                decoration: TextDecoration.underline,
+                              ),
+                              recognizer: _privacyRecognizer,
+                            ),
+                            const TextSpan(text: "."),
+                          ],
                         ),
                       ),
                     ],

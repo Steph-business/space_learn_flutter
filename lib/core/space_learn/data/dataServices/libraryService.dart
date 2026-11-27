@@ -3,6 +3,7 @@ import 'package:http/http.dart' as http;
 import '../../../services/api_client.dart';
 import '../../../utils/api_routes.dart';
 import '../model/library_model.dart';
+import 'package:space_learn_flutter/core/utils/acquisition.dart';
 import 'package:space_learn_flutter/core/utils/message_erreur.dart';
 
 class LibraryService {
@@ -42,11 +43,22 @@ class LibraryService {
       final Map<String, dynamic> corps = jsonDecode(response.body);
       return LibraryModel.fromJson(corps['data'] ?? corps);
     }
+    // Les deux refus que le lecteur peut comprendre, dits dans ses mots.
     if (response.statusCode == 402) {
-      throw Exception('Ce livre est payant.');
+      throw Exception(
+        "Ce livre n'est pas gratuit : il s'obtient sur $adresseDuSite.",
+      );
     }
+    if (response.statusCode == 404) {
+      throw Exception("Ce livre n'est plus disponible.");
+    }
+
+    // Le reste passe par le traducteur commun, qui ne montre jamais de code.
     throw Exception(
-      'Ajout à la bibliothèque impossible (${response.statusCode})',
+      messageDeLaReponse(
+        response,
+        repli: "Ce livre n'a pas pu être ajouté à votre bibliothèque.",
+      ),
     );
   }
 
