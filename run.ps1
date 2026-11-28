@@ -65,6 +65,44 @@ if (-not (Test-Path $config)) {
 
 $drapeau = "--dart-define-from-file=$config"
 
+# LA VERSION DE L'APPLICATION, LUE DANS pubspec.yaml.
+#
+# POURQUOI LE SCRIPT LA PASSE PLUTOT QU'UN GREFFON.
+# Le serveur peut desormais refuser les versions trop anciennes
+# (/api/client/version) : une application qui porte un defaut grave apprend
+# qu'elle doit se mettre a jour, au lieu de rester en service indefiniment sur
+# le telephone de chaque lecteur. Pour cela, elle doit connaitre SON numero.
+#
+# `package_info_plus` le lirait depuis le paquet installe. Ce depot a deja le
+# mecanisme - c'est ainsi que l'adresse des serveurs arrive - et la source est
+# la MEME que celle dont la boutique tire le numero affiche : la ligne
+# `version:` de pubspec.yaml. Les deux ne peuvent donc pas diverger.
+#
+# SI LA LECTURE ECHOUE, on ne passe rien. La constante reste vide, le serveur
+# traite la version comme illisible et ne bloque RIEN - le repli sur
+# aucun seuil est l'etat d'avant ce dispositif. Un build qui se fait sans
+# numero ne doit pas se retrouver bloque.
+$versionApp = ''
+try {
+    $ligne = Select-String -Path (Join-Path $PSScriptRoot 'pubspec.yaml') `
+        -Pattern '^version:\s*(.+)$' | Select-Object -First 1
+    if ($ligne) {
+        # « 1.0.0+1 » : on ne garde que la partie avant le « + », qui est le
+        # numero de build. C'est le NOM de version que la boutique affiche et
+        # que le serveur compare.
+        $versionApp = ($ligne.Matches[0].Groups[1].Value -split '\+')[0].Trim()
+    }
+}
+catch {
+    # Volontairement muet : voir ci-dessus, l'absence de numero est sans
+    # danger.
+}
+
+$drapeauxVersion = @()
+if ($versionApp) {
+    $drapeauxVersion = @("--dart-define=APP_VERSION=$versionApp")
+}
+
 # Cette adresse est-elle celle d'un poste de developpement ?
 #
 # Meme regle que main.dart (_estUneAdresseDeDeveloppement), et pour la meme
@@ -124,11 +162,11 @@ function Get-AdressesEnClair {
 switch ($Action) {
     'run' {
         Write-Host "Lancement avec $([IO.Path]::GetFileName($config))..." -ForegroundColor Cyan
-        & flutter run $drapeau @Reste
+        & flutter run $drapeau @drapeauxVersion @Reste
     }
     'apk' {
         Write-Host 'Construction de l''APK de debogage...' -ForegroundColor Cyan
-        & flutter build apk --debug $drapeau @Reste
+        & flutter build apk --debug $drapeau @drapeauxVersion @Reste
     }
     'release' {
         # LE SEUL ENDROIT ENTRE LA DECISION ET L'APK.
@@ -171,7 +209,7 @@ switch ($Action) {
         }
 
         Write-Host 'Construction de l''APK de release...' -ForegroundColor Cyan
-        & flutter build apk --release $drapeau @Reste
+        & flutter build apk --release $drapeau @drapeauxVersion @Reste
         Write-Host ''
         Write-Host '  Verification : aucune cle de service ne doit rester dans l''APK.' -ForegroundColor Cyan
         Write-Host '      unzip -p build/app/outputs/flutter-apk/app-release.apk | grep -c service_role'
@@ -180,7 +218,7 @@ switch ($Action) {
     'test' {
         # Les tests ne touchent aucun serveur, mais le drapeau ne coute rien et
         # garde une seule facon de lancer le projet.
-        & flutter test $drapeau @Reste
+        & flutter test $drapeau @drapeauxVersion @Reste
     }
 }
 

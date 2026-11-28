@@ -332,6 +332,15 @@ class ApiRoutes {
   // Citation routes
   static const String citationsDaily = "$baseUrlsGin/api/citations/daily";
 
+  /// LA VERSION DE CETTE APPLICATION EST-ELLE ENCORE ACCEPTÉE ?
+  ///
+  /// PUBLIQUE, SANS JETON, et il le faut : l'application l'interroge au
+  /// démarrage, avant toute connexion. C'est précisément quand elle est
+  /// trop ancienne qu'elle doit l'apprendre — et une version périmée peut
+  /// ne plus savoir obtenir un jeton, si la route d'authentification a
+  /// changé de forme. Ce qui est l'une des raisons de relever un minimum.
+  static const String versionClient = "$baseUrlsGin/api/client/version";
+
   static String? sanitizeImageUrl(String? url, {bool useGin = false}) {
     if (url == null || url.isEmpty) return null;
 

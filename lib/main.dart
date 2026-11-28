@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/material.dart';
+
+import 'core/space_learn/pages/widgets/global/garde_de_version.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:intl/intl.dart';
@@ -621,7 +623,21 @@ class _MyAppState extends State<MyApp> {
             theme: AppTheme.clair,
             darkTheme: AppTheme.sombre,
             debugShowCheckedModeBanner: false,
-            home: _isLoading ? const SplashScreen() : _getHomeWidget(),
+            // LE GARDE DE VERSION ENVELOPPE LE CONTENU, PAS MaterialApp.
+            //
+            // Ici, et non au-dessus : il lui faut un thème et une
+            // Directionality pour afficher son écran, et c'est MaterialApp
+            // qui les pose. Son écran de blocage monte d'ailleurs sa PROPRE
+            // MaterialApp, puisqu'il remplace alors tout le contenu.
+            //
+            // IL NE FAIT RIEN LE PLUS SOUVENT : tout échec — serveur
+            // injoignable, pas de réseau, route pas déployée — rend « à
+            // jour ». Bloquer sur un échec rendrait l'application
+            // inutilisable hors connexion, et elle sert précisément à lire
+            // hors connexion.
+            home: GardeDeVersion(
+              enfant: _isLoading ? const SplashScreen() : _getHomeWidget(),
+            ),
           );
         },
       ),
