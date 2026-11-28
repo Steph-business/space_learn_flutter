@@ -8,6 +8,23 @@
   // pas dépendre du fait qu'on y pense à chaque fois.
   //
   // Si dart_define.json n'existe pas encore, recopiez dart_define.example.json.
+  //
+  // CE BOUTON NE PASSE PAS `APP_VERSION`, ET C'EST VOULU.
+  //
+  // Le serveur peut refuser les versions trop anciennes
+  // (/api/client/version). Un lancement depuis cet IDE ne declare donc aucun
+  // numero : le serveur le traite comme illisible et ne bloque RIEN. C'est le
+  // bon comportement en developpement — on ne veut pas se faire bloquer par un
+  // controle de version pendant qu'on travaille.
+  //
+  // L'APK QU'ON DISTRIBUE, LUI, DOIT PORTER SON NUMERO. Il se construit par
+  // `./run.ps1 release`, qui lit la ligne `version:` de pubspec.yaml et la
+  // passe — et qui AVERTIT si elle est illisible, parce qu'un APK sans numero
+  // ne pourra JAMAIS etre mis a jour de force : pas « plus tard », jamais.
+  //
+  // Ne recopiez donc PAS un numero en dur ici : il derivera de pubspec.yaml au
+  // premier changement de version, et l'IDE declarerait alors une version que
+  // l'application n'a pas.
   "version": "0.2.0",
   "configurations": [
     {

@@ -208,7 +208,47 @@ switch ($Action) {
             Write-Host ''
         }
 
-        Write-Host 'Construction de l''APK de release...' -ForegroundColor Cyan
+        # UN APK SANS NUMERO DE VERSION NE POURRA JAMAIS ETRE MIS A JOUR.
+        #
+        # Pas "plus tard" : JAMAIS. Le serveur refuse les versions trop
+        # anciennes (/api/client/version) en comparant le numero que l'APK
+        # declare. Un APK qui n'en declare aucun est traite comme illisible et
+        # n'est donc jamais bloque - c'est le repli sur, et il est voulu.
+        #
+        # Mais sur un APK DISTRIBUE, cela veut dire qu'aucun defaut grave
+        # decouvert plus tard ne pourra lui etre signale. Il restera en service
+        # sur chaque telephone, indefiniment, hors d'atteinte.
+        #
+        # Le numero vient de la ligne `version:` de pubspec.yaml. S'il manque,
+        # c'est que cette ligne est illisible - cas assez improbable pour
+        # meriter qu'on s'arrete, et assez grave pour qu'on ne passe pas outre
+        # sans le dire.
+        if (-not $versionApp) {
+            Write-Host ''
+            Write-Host '  CET APK NE POURRA JAMAIS ETRE MIS A JOUR DE FORCE.' -ForegroundColor Red
+            Write-Host ''
+            Write-Host "  Le numero de version n'a pas pu etre lu dans pubspec.yaml."
+            Write-Host '  Un APK qui ne declare pas son numero est hors d''atteinte du'
+            Write-Host '  mecanisme de mise a jour : aucun defaut grave decouvert plus'
+            Write-Host '  tard ne pourra lui etre signale, et il restera en service sur'
+            Write-Host '  chaque telephone indefiniment.'
+            Write-Host ''
+            Write-Host '  Verifiez la ligne `version:` de pubspec.yaml - elle doit'
+            Write-Host '  ressembler a `version: 1.0.0+1`.'
+            Write-Host ''
+            if (-not $QuandMeme) {
+                $reponse = Read-Host '  Construire quand meme ? (oui/non)'
+                if ($reponse -notin @('oui', 'o', 'yes', 'y')) {
+                    Write-Host ''
+                    Write-Host '  Construction annulee.' -ForegroundColor Cyan
+                    Write-Host ''
+                    exit 1
+                }
+                Write-Host ''
+            }
+        }
+
+        Write-Host "Construction de l''APK de release (version $versionApp)..." -ForegroundColor Cyan
         & flutter build apk --release $drapeau @drapeauxVersion @Reste
         Write-Host ''
         Write-Host '  Verification : aucune cle de service ne doit rester dans l''APK.' -ForegroundColor Cyan
