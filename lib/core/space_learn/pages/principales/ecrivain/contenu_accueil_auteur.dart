@@ -7,6 +7,7 @@ import 'package:space_learn_flutter/core/space_learn/data/dataServices/notificat
 
 import 'package:space_learn_flutter/core/themes/layout/nav_bar_all.dart';
 import 'package:space_learn_flutter/core/space_learn/pages/widgets/auteur/accueil/revenus.dart';
+import 'package:space_learn_flutter/core/space_learn/pages/widgets/auteur/accueil/ma_verification.dart';
 import 'package:space_learn_flutter/core/space_learn/pages/widgets/auteur/accueil/statistique.dart';
 import 'package:space_learn_flutter/core/space_learn/pages/principales/ecrivain/ajouter_livre_page.dart';
 
@@ -185,6 +186,15 @@ class _HomeContentAuteurState extends State<HomeContentAuteur> {
                         SizedBox(height: 10),
                         if (_echecGlobal != null)
                           _bandeauEchecStats(_echecGlobal!),
+
+                        // LA VÉRIFICATION, EN TÊTE DE SON ACCUEIL.
+                        //
+                        // Elle ne s'affiche que quand elle a quelque chose à
+                        // dire, et ne demande JAMAIS de pièce d'identité — le
+                        // bloc le dit explicitement, pour qu'un auteur n'aille
+                        // pas en envoyer une par un message, où elle
+                        // resterait.
+                        const MaVerificationAuteur(),
                         if (_echecStats != null)
                           _bandeauEchecStats(_echecStats!),
                         // La même marge que tous les blocs du fil.

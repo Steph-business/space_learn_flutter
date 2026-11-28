@@ -177,6 +177,32 @@ class ApiRoutes {
   static const String publicationSettings =
       "$baseUrlsGin/api/user/settings/publication";
 
+  /// Les règles de publication RÉELLEMENT appliquées par le serveur : prix
+  /// plancher, longueur minimale, et surtout `relecture_obligatoire`.
+  ///
+  /// Route publique, sans jeton. Ce dernier drapeau ne protège rien — le
+  /// serveur refuse de lui-même la publication directe — il PRÉVIENT : sans
+  /// lui, l'auteur découvre la règle en appuyant sur « Mettre en vente » et en
+  /// recevant un refus. Avec lui, le menu lui propose d'emblée le geste qui
+  /// marche.
+  static const String reglesPublication =
+      "$baseUrlsGin/api/books/config/publication";
+
+  /// Le parcours éditorial, côté AUTEUR : où en sont ses ouvrages, et le seul
+  /// geste qui lui appartienne — soumettre à relecture.
+  static const String mesOuvrages = "$baseUrlsGin/api/mes-ouvrages";
+
+  static String soumettreALaRelecture(String livreId) =>
+      "$baseUrlsGin/api/mes-ouvrages/$livreId/soumettre";
+
+  /// La vérification d'identité de l'auteur.
+  ///
+  /// AUCUNE PIÈCE N'EST ENVOYÉE PAR CETTE ROUTE, et c'est la décision centrale
+  /// du dispositif : la plateforme ne conserve aucune pièce d'identité. Un
+  /// virement déjà reçu suffit le plus souvent — c'est l'opérateur Mobile Money
+  /// qui a vérifié l'identité du titulaire.
+  static const String maVerification = "$baseUrlsGin/api/mon-compte/verification";
+
   // Reading activity routes
   static const String readingActivity = "$baseUrlsGin/api/reading/activity";
 
