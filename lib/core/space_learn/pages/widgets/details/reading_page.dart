@@ -11,6 +11,7 @@ import 'package:syncfusion_flutter_pdfviewer/pdfviewer.dart';
 import 'package:syncfusion_flutter_pdf/pdf.dart';
 import 'package:space_learn_flutter/core/services/tts_service.dart';
 import 'package:space_learn_flutter/core/services/preparation_texte.dart';
+import 'package:space_learn_flutter/core/services/signets_pdf.dart';
 import 'package:space_learn_flutter/core/services/book_cache_service.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:epub_view/epub_view.dart' hide Image;
@@ -2182,17 +2183,10 @@ class _ReadingPageState extends State<ReadingPage> with WidgetsBindingObserver {
       onDocumentLoaded: (PdfDocumentLoadedDetails details) {
         if (mounted) {
           final List<PdfBookmark> bks = [];
-          final Map<String, int> pageMap = {};
-
-          for (int i = 0; i < details.document.bookmarks.count; i++) {
-            final bookmark = details.document.bookmarks[i];
-            bks.add(bookmark);
-            if (bookmark.destination != null) {
-              pageMap[bookmark.title] =
-                  details.document.pages.indexOf(bookmark.destination!.page) +
-                  1;
-            }
-          }
+          final Map<String, int> pageMap = tableDesSignets(
+            details.document,
+            bks,
+          );
 
           setState(() {
             _pdfDocument = details.document;
