@@ -1,0 +1,61 @@
+# Gitleaks — configuration du dépôt de l'application mobile.
+#
+# ═════════════════════════════════════════════════════════════════════════════
+# POURQUOI CE FICHIER EXISTE : UN SCANNER QUI CRIE AU LOUP SE FAIT IGNORER.
+#
+# Gitleaks signale deux « clés d'API » dans ce dépôt, aux mêmes lignes depuis
+# le commit e3dbaba du 21 janvier 2026 :
+#
+#     ios/Podfile.lock:112     macos/Podfile.lock:66
+#
+# Ce sont des entrées de la section `SPEC CHECKSUMS` de CocoaPods — les
+# empreintes SHA-1 des specifications de pods :
+#
+#     SPEC CHECKSUMS:
+#       app_links: 3dbc685f76b1693c66a6d9dd1e9ab6f73d97dc0a
+#       device_info_plus: 21fcca2080fbcd348be798aa36c3e5ed849eefbe
+#
+# Elles sont PUBLIQUES et DÉTERMINISTES : n'importe qui peut les recalculer
+# depuis le dépôt de specs de CocoaPods, et elles existent précisément pour
+# être comparées. Ce ne sont pas des secrets, et elles DOIVENT rester dans le
+# dépôt — c'est tout l'objet d'un fichier de verrouillage.
+#
+# ═════════════════════════════════════════════════════════════════════════════
+# CE QUE L'ON N'A PAS FAIT, ET POURQUOI.
+#
+# Exclure `Podfile.lock` en entier aurait été plus court. On ne le fait pas :
+# un `Podfile.lock` peut légitimement porter un vrai secret — un pod servi
+# depuis un dépôt privé s'écrit avec un jeton dans son URL
+# (`https://x-access-token:SECRET@github.com/...`). Exclure le fichier
+# reviendrait à fermer les yeux sur le seul secret qu'il risque de contenir.
+#
+# On n'exclut donc QUE la forme « identifiant: 40 caractères hexadécimaux »,
+# qui est celle d'un checksum et d'aucun jeton connu.
+#
+# ═════════════════════════════════════════════════════════════════════════════
+# POUR VÉRIFIER QUE CETTE EXCEPTION NE CACHE RIEN :
+#
+#     gitleaks detect --source . --no-banner --redact --config /dev/null
+#
+# rend les deux faux positifs, et rien d'autre. Si un jour il en rend
+# davantage, ce ne sont pas des checksums.
+
+[extend]
+# On part des règles par défaut de gitleaks : cette configuration en retire,
+# elle n'en remplace aucune.
+useDefault = true
+
+[[rules]]
+# La règle d'origine est conservée telle quelle ; seule son allowlist change.
+id = "generic-api-key"
+description = "Generic API Key"
+regex = '''(?i)(?:key|api|token|secret|client|passwd|password|auth|access)(?:[0-9a-z\-_\t .]{0,20})(?:[\s|']|[\s|"]){0,3}(?:=|>|:{1,3}=|\|\||:|<=|=>|:=|\?=)(?:'|\"|\s|=|\x60){0,5}([0-9a-z\-_.=]{10,150})(?:['|\"|\n|\r|\s|\x60|;]|$)'''
+
+  [rules.allowlist]
+  # Portée : uniquement les fichiers de verrouillage de CocoaPods.
+  paths = ['''(^|/)Podfile\.lock$''']
+  # Et uniquement la forme d'un checksum de spec : un identifiant de pod,
+  # deux points, exactement quarante caractères hexadécimaux en minuscules.
+  # Un jeton d'accès n'a jamais cette forme.
+  regexes = ['''^\s*[A-Za-z0-9_+-]+:\s*[0-9a-f]{40}\s*$''']
+  regexTarget = "line"
