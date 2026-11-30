@@ -12,3 +12,8 @@ GeneratedPluginRegistrant.java
 key.properties
 **/*.keystore
 **/*.jks
+
+# Cache du compilateur Kotlin, apparu avec les versions récentes du greffon
+# Gradle. Il contient des sessions et des journaux d'erreurs propres à la
+# machine qui compile : rien à partager, et il se régénère seul.
+.kotlin/
