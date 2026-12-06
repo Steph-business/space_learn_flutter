@@ -37,49 +37,80 @@ class DailyGoalSection extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            // `center` : quand la description passe à la ligne, la pastille
+            // reste à mi-hauteur du bloc de texte au lieu de coller en haut.
+            crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              Row(
-                children: [
-                  Container(
-                    padding: EdgeInsets.all(10),
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        colors: [AppColors.primaryDark, AppColors.primary],
-                      ),
-                      borderRadius: BorderRadius.circular(
-                        AppDimensions.radiusInner,
-                      ),
-                    ),
-                    child: Icon(
-                      Icons.flag_rounded,
-                      color: AppColors.onAccent,
-                      size: 20,
-                    ),
-                  ),
-                  SizedBox(width: 12),
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        goal!.titre,
-                        style: GoogleFonts.poppins(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.textPrimary,
+              // LE BLOC DE GAUCHE PREND CE QU'IL RESTE, et non sa largeur
+              // naturelle.
+              //
+              // Il n'était pas dans un `Expanded` : sa colonne de texte
+              // demandait la largeur de « Lire au moins 15 minutes
+              // aujourd'hui » sur UNE ligne, et la pastille du pourcentage,
+              // placée après, se retrouvait sans place — la bande jaune et
+              // noire « OVERFLOWED BY 17 PIXELS » vue sur un téléphone réel.
+              //
+              // Le défaut ne se voit que sur un écran étroit ou avec un texte
+              // agrandi, donc pas sur l'écran du développeur ; et chaque
+              // objectif porte une description de longueur différente. Voir
+              // test/objectif_quotidien_debordement_test.dart.
+              Expanded(
+                child: Row(
+                  children: [
+                    Container(
+                      padding: EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          colors: [AppColors.primaryDark, AppColors.primary],
+                        ),
+                        borderRadius: BorderRadius.circular(
+                          AppDimensions.radiusInner,
                         ),
                       ),
-                      Text(
-                        goal!.description,
-                        style: AppTextStyles.withColor(
-                          AppTextStyles.body11,
-                          AppColors.slateLight,
-                        ),
+                      child: Icon(
+                        Icons.flag_rounded,
+                        color: AppColors.onAccent,
+                        size: 20,
                       ),
-                    ],
-                  ),
-                ],
+                    ),
+                    SizedBox(width: 12),
+                    // `Expanded` ICI AUSSI : sans lui, la colonne reste à sa
+                    // largeur naturelle à l'intérieur du bloc, et le texte ne
+                    // sait pas qu'il doit passer à la ligne.
+                    //
+                    // LA DESCRIPTION PASSE À LA LIGNE, ELLE N'EST PAS TRONQUÉE.
+                    // « Lire au moins 15 min… » ne dit plus la même chose, et
+                    // « Encore 2 jour(s) pour atteindre… » perdrait le chiffre
+                    // qui compte. La carte grandit d'une ligne plutôt que de
+                    // mentir.
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            goal!.titre,
+                            style: GoogleFonts.poppins(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.textPrimary,
+                            ),
+                          ),
+                          Text(
+                            goal!.description,
+                            style: AppTextStyles.withColor(
+                              AppTextStyles.body11,
+                              AppColors.slateLight,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
               ),
+              // Un petit espace avant la pastille : sans lui, un texte qui
+              // occupe toute la largeur disponible la toucherait.
+              SizedBox(width: 12),
               Container(
                 padding: const EdgeInsets.symmetric(
                   horizontal: 12,
