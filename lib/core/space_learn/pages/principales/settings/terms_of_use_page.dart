@@ -72,7 +72,7 @@ class TermsOfUsePage extends StatelessWidget {
         const SectionLegale(
           titre: "4. Paiements",
           corps:
-              "Les paiements sont traités par CinetPay, notre prestataire : "
+              "Les paiements sont traités par notre prestataire de paiement : "
               "Mobile Money et cartes bancaires, selon ce que propose sa page "
               "de paiement. Vos coordonnées de paiement lui sont remises "
               "directement ; nos serveurs n'en conservent que la référence de "

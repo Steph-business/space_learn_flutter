@@ -95,7 +95,8 @@ class PrivacyPolicyPage extends StatelessWidget {
               "passe Google.\n\n"
               "Lecture : progression, marque-pages, ouvrages ajoutés à votre "
               "bibliothèque et historique d'activité.\n\n"
-              "Paiement : les références de transaction CinetPay et Mobile "
+              "Paiement : les références de transaction de notre prestataire de "
+              "paiement et de Mobile "
               "Money. Aucune coordonnée bancaire brute n'est conservée sur "
               "nos serveurs.",
         ),
@@ -114,7 +115,8 @@ class PrivacyPolicyPage extends StatelessWidget {
               "Votre mot de passe n'est jamais conservé en clair : nos "
               "serveurs n'en gardent qu'une empreinte irréversible, et "
               "personne — nous compris — ne peut le relire.\n\n"
-              "Les paiements sont traités par CinetPay : vos coordonnées de "
+              "Les paiements sont traités par notre prestataire de paiement : "
+              "vos coordonnées de "
               "paiement lui sont remises directement et ne transitent pas "
               "par nos serveurs, qui n'en conservent que la référence de "
               "transaction.\n\n"
@@ -138,7 +140,8 @@ class PrivacyPolicyPage extends StatelessWidget {
           titre: "5. Paiements et remboursements",
           corps:
               "Pour chaque achat, nous conservons le livre acheté, le montant, "
-              "la date et la référence de transaction fournie par CinetPay. "
+              "la date et la référence de transaction fournie par notre "
+              "prestataire de paiement. "
               "Ces informations prouvent votre achat et vous donnent accès au "
               "livre.\n\n"
               "Si vous demandez un remboursement, nous conservons le motif que "
@@ -161,7 +164,8 @@ class PrivacyPolicyPage extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 PuceLegale(
-                  "CinetPay — le traitement des paiements et des virements ;",
+                  "Notre prestataire de paiement — le traitement des paiements "
+                  "et des virements ;",
                 ),
                 PuceLegale(
                   "Supabase — le stockage des fichiers des livres, des "
@@ -207,8 +211,9 @@ class PrivacyPolicyPage extends StatelessWidget {
             ParagrapheLegal(
               "La déconnexion efface la session et les livres téléchargés. "
               "Les préférences d'affichage restent attachées au téléphone.\n\n"
-              "Le paiement se fait sur la page de CinetPay, qui s'ouvre dans "
-              "l'application. Cette page relève de CinetPay, qui peut y "
+              "Le paiement se fait sur la page de notre prestataire de "
+              "paiement, qui s'ouvre dans l'application. Cette page "
+              "relève de ce prestataire, qui peut y "
               "utiliser ses propres cookies selon sa propre politique.",
             ),
           ],

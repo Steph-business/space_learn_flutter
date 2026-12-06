@@ -64,7 +64,7 @@ class MentionsLegalesPage extends StatelessWidget {
           titre: "3. Paiements",
           corps:
               "Les paiements et les virements aux auteurs sont assurés par "
-              "CinetPay, prestataire de paiement. Les coordonnées de paiement "
+              "notre prestataire de paiement. Les coordonnées de paiement "
               "sont saisies directement sur sa page et ne transitent pas par "
               "les serveurs de Space Learn, qui n'en conservent que la "
               "référence de transaction.",

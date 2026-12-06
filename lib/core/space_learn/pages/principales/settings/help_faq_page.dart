@@ -73,7 +73,7 @@ class HelpFaqPage extends StatelessWidget {
           _buildFaqItem(
             context,
             "Quels sont les moyens de paiement acceptés ?",
-            "Nous intégrons actuellement le service de paiement CinetPay qui accepte les cartes bancaires ainsi que les paiements par Mobile Money (Orange, MTN, Moov, Wave, etc.) selon votre pays de résidence.",
+            "Nous passons par un prestataire de paiement qui accepte les cartes bancaires ainsi que les paiements par Mobile Money (Orange, MTN, Moov, Wave, etc.) selon votre pays de résidence.",
           ),
           const SizedBox(height: 28),
 

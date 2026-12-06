@@ -97,7 +97,7 @@ class RefundPolicyPage extends StatelessWidget {
               "enregistré ; il ne dépend d'aucune saisie.\n\n"
               "La somme versée est exactement celle qui a été accordée. Elle "
               "vous est rendue par Mobile Money, ou par l'intermédiaire de "
-              "CinetPay, notre prestataire de paiement. La référence de la "
+              "notre prestataire de paiement. La référence de la "
               "transaction figure dans le détail de votre demande une fois le "
               "versement effectué.",
         ),
