@@ -8,53 +8,85 @@ import 'package:space_learn_flutter/core/utils/contact.dart';
 /// MENTIONS LÉGALES — le texte du site
 /// (Stepace_learn_web, src/app/mentions-legales/page.tsx).
 ///
-/// AUCUNE INFORMATION D'ENTREPRISE N'EST INVENTÉE ICI. La raison sociale, la
+/// AUCUNE INFORMATION D'ENTREPRISE N'EST ÉCRITE ICI. La raison sociale, la
 /// forme juridique, l'immatriculation, l'adresse, le directeur de la
-/// publication et l'hébergeur ne figurent nulle part dans le code : ils
-/// restent des champs « À compléter », visibles, pour ne pas partir dans une
-/// version publiée sous une forme qui aurait l'air définitive.
+/// publication et l'hébergeur viennent du SERVEUR (route publique /api/legal),
+/// où l'administration les saisit dans « Textes » — la même source que le
+/// site. Une valeur absente laisse un champ « À compléter », visible, pour ne
+/// pas partir dans une version publiée sous une forme qui aurait l'air
+/// définitive. C'est aussi le repli quand le serveur ne répond pas.
+///
+/// Une seule chose est écrite en dur : la plateforme est développée par
+/// l'équipe de Synergy Network. C'est un fait donné par l'éditeur, et il ne
+/// change pas avec une saisie d'administration.
 ///
 /// Les prestataires, eux, sont nommés parce qu'ils sont vérifiables dans le
-/// code : Supabase (stockage des fichiers), CinetPay (paiements et virements).
+/// code : Supabase (stockage des fichiers).
 class MentionsLegalesPage extends StatelessWidget {
-  const MentionsLegalesPage({super.key});
+  /// Injectable pour les tests ; le défaut interroge le serveur.
+  final Future<Map<String, String>> Function()? lire;
+
+  const MentionsLegalesPage({super.key, this.lire});
 
   @override
   Widget build(BuildContext context) {
+    return TextesLegauxChargeur(
+      lire: lire,
+      construire: (context, textes) => _page(textes),
+    );
+  }
+
+  Widget _page(Map<String, String> textes) {
     return PageLegale(
       titreBarre: "Mentions légales",
       titre: "Mentions légales",
       miseAJour: "21 septembre 2026",
       sections: [
-        const SectionLegale(
+        SectionLegale(
           titre: "1. Éditeur de la plateforme",
           corps: "La plateforme Space Learn est éditée par :",
           enPlus: [
-            ACompleter(libelle: "Raison sociale", quoi: "nom de la société"),
+            ACompleter(
+              libelle: "Raison sociale",
+              quoi: "nom de la société",
+              valeur: textes['legal_raison_sociale'],
+            ),
             ACompleter(
               libelle: "Forme juridique",
               quoi: "forme juridique et capital social",
+              valeur: textes['legal_forme_juridique'],
             ),
             ACompleter(
               libelle: "Immatriculation",
               quoi: "numéro RCCM ou équivalent",
+              valeur: textes['legal_immatriculation'],
             ),
-            ACompleter(libelle: "Siège social", quoi: "adresse complète"),
+            ACompleter(
+              libelle: "Siège social",
+              quoi: "adresse complète",
+              valeur: textes['legal_siege_social'],
+            ),
             ACompleter(
               libelle: "Directeur de la publication",
               quoi: "nom et qualité",
+              valeur: textes['legal_directeur_publication'],
             ),
-            ParagrapheLegal("Contact : $adresseContact"),
+            const ParagrapheLegal(
+              "Conception et développement : la plateforme Space Learn est "
+              "développée par l'équipe de Synergy Network.",
+            ),
+            const ParagrapheLegal("Contact : $adresseContact"),
           ],
         ),
-        const SectionLegale(
+        SectionLegale(
           titre: "2. Hébergement",
           enPlus: [
             ACompleter(
               libelle: "Les serveurs de Space Learn sont hébergés par",
               quoi: "nom, adresse et contact de l'hébergeur",
+              valeur: textes['legal_hebergeur'],
             ),
-            ParagrapheLegal(
+            const ParagrapheLegal(
               "Les fichiers des livres, les couvertures et les photos de "
               "profil sont conservés par Supabase, prestataire de stockage.",
             ),

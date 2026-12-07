@@ -23,10 +23,22 @@ import 'package:space_learn_flutter/core/utils/contact.dart';
 /// Ils sont réglables par configuration : les changer en production impose de
 /// changer ce texte — ici ET sur le site.
 class TermsOfUsePage extends StatelessWidget {
-  const TermsOfUsePage({super.key});
+  /// Injectable pour les tests ; le défaut interroge le serveur. Seul l'article
+  /// 12 (droit applicable) en dépend : il est saisi dans l'administration, la
+  /// même source que le site.
+  final Future<Map<String, String>> Function()? lire;
+
+  const TermsOfUsePage({super.key, this.lire});
 
   @override
   Widget build(BuildContext context) {
+    return TextesLegauxChargeur(
+      lire: lire,
+      construire: (context, textes) => _page(textes),
+    );
+  }
+
+  Widget _page(Map<String, String> textes) {
     return PageLegale(
       titreBarre: "Conditions d'utilisation",
       titre: "Conditions générales d'utilisation",
@@ -199,9 +211,10 @@ class TermsOfUsePage extends StatelessWidget {
         SectionLegale(
           titre: "12. Droit applicable et contact",
           enPlus: [
-            const ACompleter(
+            ACompleter(
               libelle: "Droit applicable et juridiction compétente",
               quoi: "droit applicable et tribunal compétent",
+              valeur: textes['legal_droit_applicable'],
             ),
             const ParagrapheLegal(
               "Pour toute question, écrivez-nous à $adresseContact. Les "

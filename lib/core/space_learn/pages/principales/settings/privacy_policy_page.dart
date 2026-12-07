@@ -82,7 +82,10 @@ class PrivacyPolicyPage extends StatelessWidget {
               "La présente politique s'applique au site Space Learn et à ses "
               "applications mobiles. Elle décrit les données que nous "
               "recueillons, l'usage que nous en faisons, et les droits dont "
-              "vous disposez sur elles.",
+              "vous disposez sur elles.\n\n"
+              "Space Learn est développée par l'équipe de Synergy Network. "
+              "L'identité de l'éditeur, qui décide de l'usage de vos données, "
+              "figure dans les mentions légales.",
         ),
         SectionLegale(
           titre: "2. Données collectées",

@@ -341,6 +341,15 @@ class ApiRoutes {
   /// changé de forme. Ce qui est l'une des raisons de relever un minimum.
   static const String versionClient = "$baseUrlsGin/api/client/version";
 
+  /// Les mentions légales de l'éditeur : raison sociale, forme juridique,
+  /// immatriculation, siège, hébergeur, droit applicable.
+  ///
+  /// PUBLIQUE, SANS JETON — elles doivent se lire sans compte, c'est leur
+  /// fonction même. Le site lit la même route (Stepace_learn_web,
+  /// src/lib/legal.ts) : une seule saisie dans l'administration alimente les
+  /// deux, au lieu d'une valeur recopiée dans chaque client.
+  static const String textesLegaux = "$baseUrlsGin/api/legal";
+
   static String? sanitizeImageUrl(String? url, {bool useGin = false}) {
     if (url == null || url.isEmpty) return null;
 

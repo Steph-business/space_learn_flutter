@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:space_learn_flutter/core/space_learn/data/dataServices/textes_legaux_service.dart';
 import 'package:space_learn_flutter/core/themes/app_colors.dart';
 import 'package:space_learn_flutter/core/themes/app_dimensions.dart';
 
@@ -167,18 +168,36 @@ class PuceLegale extends StatelessWidget {
   }
 }
 
-/// « Raison sociale : [À compléter : nom de la société] ».
+/// « Raison sociale : [À compléter : nom de la société] » — ou la valeur
+/// elle-même, quand le serveur la connaît.
 ///
-/// Une information que l'équipe doit fournir. Visible et repérable : elle ne
-/// doit ni passer pour un contenu réel, ni être oubliée à la mise en ligne.
+/// Une information que l'équipe doit fournir. Tant qu'elle manque, le marqueur
+/// est visible et repérable : il ne doit ni passer pour un contenu réel, ni
+/// être oublié à la mise en ligne.
+///
+/// [valeur] vient de la route publique des mentions légales
+/// ([TextesLegauxService]). Absente ou blanche, le marqueur reste : c'est aussi
+/// le repli quand le serveur ne répond pas.
 class ACompleter extends StatelessWidget {
   final String libelle;
   final String quoi;
-  const ACompleter({super.key, required this.libelle, required this.quoi});
+  final String? valeur;
+  const ACompleter({
+    super.key,
+    required this.libelle,
+    required this.quoi,
+    this.valeur,
+  });
 
   @override
   Widget build(BuildContext context) {
     AppColors.suivreLeTheme(context);
+    final connue = valeur?.trim() ?? '';
+
+    if (connue.isNotEmpty) {
+      return Text('$libelle : $connue', style: _styleCorps());
+    }
+
     return Text.rich(
       TextSpan(
         children: [
@@ -196,6 +215,39 @@ class ACompleter extends StatelessWidget {
       style: _styleCorps(),
     );
   }
+}
+
+/// Charge les textes légaux du serveur et reconstruit [construire] avec eux.
+///
+/// Pendant le chargement, [construire] reçoit une carte VIDE : la page s'affiche
+/// aussitôt avec ses marqueurs, puis se complète. Elle n'attend pas le réseau,
+/// et un texte légal ne reste jamais derrière un indicateur de chargement.
+class TextesLegauxChargeur extends StatefulWidget {
+  /// Injectable pour les tests ; le défaut interroge le serveur.
+  final Future<Map<String, String>> Function()? lire;
+  final Widget Function(BuildContext, Map<String, String>) construire;
+
+  const TextesLegauxChargeur({super.key, this.lire, required this.construire});
+
+  @override
+  State<TextesLegauxChargeur> createState() => _TextesLegauxChargeurState();
+}
+
+class _TextesLegauxChargeurState extends State<TextesLegauxChargeur> {
+  Map<String, String> _textes = const {};
+
+  @override
+  void initState() {
+    super.initState();
+    final lecture = widget.lire ?? TextesLegauxService().lire;
+    // Une lecture qui lève ne doit pas casser la page : le marqueur reste.
+    lecture().then<void>((textes) {
+      if (mounted) setState(() => _textes = textes);
+    }).catchError((_) {});
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.construire(context, _textes);
 }
 
 /// Une règle que l'équipe n'a pas encore arrêtée. Le texte décrit ce que la
