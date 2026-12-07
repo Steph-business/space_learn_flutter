@@ -221,21 +221,13 @@ class PrivacyPolicyPage extends StatelessWidget {
             ),
           ],
         ),
-        SectionLegale(
+        const SectionLegale(
           titre: "8. Durée de conservation",
           corps:
               "Tant que votre compte est ouvert, vos données sont conservées "
               "pour vous rendre le service. Après la fermeture du compte, vos "
               "données personnelles sont effacées dans les conditions "
               "décrites à l'article 4.",
-          enPlus: [
-            DecisionAValider(
-              "la durée de conservation des justificatifs de paiement et de "
-              "remboursement après la fermeture d'un compte, qui peut être "
-              "imposée par des obligations comptables ou fiscales, doit être "
-              "fixée avec un conseil juridique.",
-            ),
-          ],
         ),
         SectionLegale(
           titre: "9. Contact",

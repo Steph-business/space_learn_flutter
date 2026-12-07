@@ -168,14 +168,6 @@ class TermsOfUsePage extends StatelessWidget {
               "retirer un contenu, suspendre un compte ou le fermer. Un livre "
               "retiré n'est plus proposé à la vente ; il n'est pas supprimé et "
               "peut être rétabli.",
-          enPlus: [
-            DecisionAValider(
-              "la procédure applicable avant une suspension — avertissement "
-              "préalable, délai de réponse, voie de recours — et le sort des "
-              "sommes dues à un auteur dont le compte est fermé pour "
-              "manquement restent à définir.",
-            ),
-          ],
         ),
         const SectionLegale(
           titre: "9. Propriété intellectuelle",
@@ -192,14 +184,6 @@ class TermsOfUsePage extends StatelessWidget {
               "service et la conservation de vos achats, sans pouvoir garantir "
               "une disponibilité ininterrompue. Chaque auteur est responsable "
               "du contenu qu'il publie.",
-          enPlus: [
-            DecisionAValider(
-              "l'étendue et les limites de la responsabilité de l'éditeur "
-              "dépendent du droit applicable : elles doivent être rédigées avec "
-              "un conseil juridique. Aucune limitation n'est affirmée ici tant "
-              "que ce travail n'est pas fait.",
-            ),
-          ],
         ),
         const SectionLegale(
           titre: "11. Modification des conditions",

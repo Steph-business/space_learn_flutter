@@ -9,15 +9,14 @@ import 'package:space_learn_flutter/core/themes/app_dimensions.dart';
 ///
 /// LE MÊME DÉCOUPAGE QUE LE SITE (Stepace_learn_web,
 /// src/components/global/PageLegale.tsx) : un titre, une date, des sections
-/// numérotées — et les deux mêmes marques, que le lecteur voit et qu'un
-/// relecteur ne peut pas manquer :
+/// numérotées.
 ///
-/// [ACompleter] — une information d'entreprise que personne n'a encore
-/// fournie (raison sociale, immatriculation, hébergeur). Jamais inventée,
-/// jamais déguisée en valeur définitive.
+/// [ACompleter] — une information d'entreprise (raison sociale, hébergeur…),
+/// lue sur le serveur, avec les valeurs de l'éditeur pour repli.
 ///
 /// [DecisionAValider] — une règle que l'équipe n'a pas arrêtée. Le texte dit
-/// ce que fait la plateforme aujourd'hui, et qu'il reste à le confirmer.
+/// ce que fait la plateforme aujourd'hui, et qu'il reste à le confirmer. Les
+/// conditions d'utilisation n'en portent plus.
 ///
 /// LE TEXTE EST CELUI DU SITE, adapté seulement là où le téléphone diffère
 /// (le chemin dans les menus, le stockage sur l'appareil). Les deux doivent
@@ -168,16 +167,13 @@ class PuceLegale extends StatelessWidget {
   }
 }
 
-/// « Raison sociale : [À compléter : nom de la société] » — ou la valeur
-/// elle-même, quand le serveur la connaît.
+/// « Raison sociale : SYNERGY NETWORK TECH LLC ».
 ///
-/// Une information que l'équipe doit fournir. Tant qu'elle manque, le marqueur
-/// est visible et repérable : il ne doit ni passer pour un contenu réel, ni
-/// être oublié à la mise en ligne.
-///
-/// [valeur] vient de la route publique des mentions légales
-/// ([TextesLegauxService]). Absente ou blanche, le marqueur reste : c'est aussi
-/// le repli quand le serveur ne répond pas.
+/// [valeur] vient du serveur, posée sur [textesLegauxParDefaut] par
+/// [TextesLegauxChargeur] : elle est donc toujours remplie. Aucun marqueur
+/// « À compléter » ne s'affiche sur une page publique ; si la valeur manquait
+/// malgré tout, la ligne n'est pas affichée. [quoi] décrit le champ pour qui
+/// lit le code.
 class ACompleter extends StatelessWidget {
   final String libelle;
   final String quoi;
@@ -194,34 +190,17 @@ class ACompleter extends StatelessWidget {
     AppColors.suivreLeTheme(context);
     final connue = valeur?.trim() ?? '';
 
-    if (connue.isNotEmpty) {
-      return Text('$libelle : $connue', style: _styleCorps());
-    }
-
-    return Text.rich(
-      TextSpan(
-        children: [
-          TextSpan(text: '$libelle : '),
-          TextSpan(
-            text: '[À compléter : $quoi]',
-            style: TextStyle(
-              fontWeight: FontWeight.w600,
-              color: AppColors.accentInk,
-              backgroundColor: AppColors.primary.withValues(alpha: 0.15),
-            ),
-          ),
-        ],
-      ),
-      style: _styleCorps(),
-    );
+    if (connue.isEmpty) return const SizedBox.shrink();
+    return Text('$libelle : $connue', style: _styleCorps());
   }
 }
 
 /// Charge les textes légaux du serveur et reconstruit [construire] avec eux.
 ///
-/// Pendant le chargement, [construire] reçoit une carte VIDE : la page s'affiche
-/// aussitôt avec ses marqueurs, puis se complète. Elle n'attend pas le réseau,
-/// et un texte légal ne reste jamais derrière un indicateur de chargement.
+/// Pendant le chargement, [construire] reçoit [textesLegauxParDefaut] : la page
+/// s'affiche aussitôt, complète, puis prend les valeurs du serveur. Elle
+/// n'attend pas le réseau, et un texte légal ne reste jamais derrière un
+/// indicateur de chargement.
 class TextesLegauxChargeur extends StatefulWidget {
   /// Injectable pour les tests ; le défaut interroge le serveur.
   final Future<Map<String, String>> Function()? lire;
@@ -234,15 +213,18 @@ class TextesLegauxChargeur extends StatefulWidget {
 }
 
 class _TextesLegauxChargeurState extends State<TextesLegauxChargeur> {
-  Map<String, String> _textes = const {};
+  Map<String, String> _textes = textesLegauxParDefaut;
 
   @override
   void initState() {
     super.initState();
     final lecture = widget.lire ?? TextesLegauxService().lire;
-    // Une lecture qui lève ne doit pas casser la page : le marqueur reste.
+    // Une lecture qui lève ne doit pas casser la page : les valeurs par
+    // défaut restent.
     lecture().then<void>((textes) {
-      if (mounted) setState(() => _textes = textes);
+      if (mounted) {
+        setState(() => _textes = {...textesLegauxParDefaut, ...textes});
+      }
     }).catchError((_) {});
   }
 

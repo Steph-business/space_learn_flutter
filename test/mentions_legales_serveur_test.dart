@@ -133,26 +133,35 @@ void main() {
     });
 
     testWidgets(
-      'une valeur absente garde son marqueur, les autres s\'affichent',
+      'une valeur absente prend celle de l\'éditeur, sans marqueur',
       (tester) async {
         await afficher(
           tester,
-          () async => {'legal_raison_sociale': 'SYNERGY NETWORK TECH LLC'},
+          () async => {'legal_hebergeur': 'Un autre hébergeur'},
         );
 
-        expect(find.textContaining('SYNERGY NETWORK TECH LLC'), findsOneWidget);
-        // Cinq champs ne sont pas renseignés : cinq marqueurs.
-        expect(find.textContaining('[À compléter'), findsNWidgets(5));
+        // Saisie sur le serveur : elle remplace la valeur par défaut.
+        expect(find.textContaining('Un autre hébergeur'), findsOneWidget);
+        expect(find.textContaining('Contabo'), findsNothing);
+        // Absentes du serveur : les valeurs de l'éditeur.
+        expect(
+          find.textContaining('Raison sociale : SYNERGY NETWORK TECH LLC'),
+          findsOneWidget,
+        );
+        expect(find.textContaining("N'dah Stéphane"), findsOneWidget);
+        expect(find.textContaining('À compléter'), findsNothing);
       },
     );
 
-    testWidgets('un serveur muet laisse tous les marqueurs, sans casser', (
+    testWidgets('un serveur muet affiche les valeurs de l\'éditeur, sans casser', (
       tester,
     ) async {
       await afficher(tester, () async => throw Exception('réseau coupé'));
 
       expect(tester.takeException(), isNull);
-      expect(find.textContaining('[À compléter'), findsNWidgets(6));
+      expect(find.textContaining('À compléter'), findsNothing);
+      expect(find.textContaining('SYNERGY NETWORK TECH LLC'), findsOneWidget);
+      expect(find.textContaining('Contabo GmbH'), findsOneWidget);
       expect(find.textContaining('Mentions légales'), findsWidgets);
     });
 
@@ -199,14 +208,26 @@ void main() {
       expect(find.textContaining('[À compléter'), findsNothing);
     });
 
-    testWidgets('sans valeur, le marqueur reste', (tester) async {
+    testWidgets('sans valeur, la clause de l\'éditeur s\'affiche', (
+      tester,
+    ) async {
       await afficher(tester, () async => <String, String>{});
 
       expect(
-        find.textContaining(
-          '[À compléter : droit applicable et tribunal compétent]',
-        ),
+        find.textContaining('lieu où la société est établie'),
         findsOneWidget,
+      );
+      expect(find.textContaining('À compléter'), findsNothing);
+    });
+
+    testWidgets('aucun encart « Décision à valider » dans les conditions', (
+      tester,
+    ) async {
+      await afficher(tester, () async => <String, String>{});
+
+      expect(
+        find.textContaining('Décision à valider', findRichText: true),
+        findsNothing,
       );
     });
   });

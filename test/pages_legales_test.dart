@@ -2,9 +2,8 @@
 //
 // CE QUI EST TENU ICI :
 // - chaque page s'ouvre sans débordement, sur un téléphone étroit ;
-// - les informations d'entreprise manquantes RESTENT VISIBLES comme telles —
-//   personne ne doit pouvoir publier une version où elles auraient l'air
-//   définitives, ni les voir disparaître sans les avoir remplies ;
+// - aucune page n'affiche de marqueur « À compléter » : les informations de
+//   l'éditeur s'affichent même sans réponse du serveur ;
 // - les renvois entre pages mènent quelque part.
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -64,32 +63,33 @@ void main() {
     });
   }
 
-  testWidgets('les mentions légales montrent ce qui reste à compléter', (
+  testWidgets('les mentions légales n\'affichent aucun « À compléter »', (
     tester,
   ) async {
     await rendre(tester, const MentionsLegalesPage(), hauteur: 3000);
-    // Raison sociale, forme juridique, immatriculation, siège, directeur de
-    // la publication, hébergeur : six champs que personne n'a fournis.
     expect(
-      find.textContaining('[À compléter :', findRichText: true),
-      findsNWidgets(6),
+      find.textContaining('À compléter', findRichText: true),
+      findsNothing,
     );
+    expect(find.textContaining('SYNERGY NETWORK TECH LLC'), findsOneWidget);
   });
 
-  testWidgets('les règles non arrêtées sont signalées, pas inventées', (
-    tester,
-  ) async {
-    // Un écran assez haut pour que la liste construise toute la page : elle
-    // ne bâtit que ce qui est visible, et l'on compterait trop peu.
-    await rendre(tester, const RefundPolicyPage(), hauteur: 9000);
-    final encarts = find.textContaining(
-      "Décision à valider par l'équipe Space Learn",
-      findRichText: true,
-    );
-    // Conditions d'acceptation, sort du livre, part de l'auteur, délais,
-    // droit de rétractation.
-    expect(encarts, findsNWidgets(5));
-  });
+  // LES ENCARTS « DÉCISION À VALIDER » SONT RETIRÉS POUR LA PUBLICATION, à la
+  // demande de l'équipe. Les règles ne sont pas arrêtées pour autant : le jour
+  // où elles le seront, ou si l'on remet les encarts, ce test changera avec.
+  for (final MapEntry(key: titre, value: page) in pages.entries) {
+    testWidgets('« $titre » ne porte aucun encart « Décision à valider »', (
+      tester,
+    ) async {
+      // Un écran assez haut pour que la liste construise toute la page : elle
+      // ne bâtit que ce qui est visible.
+      await rendre(tester, page, hauteur: 12000);
+      expect(
+        find.textContaining('Décision à valider', findRichText: true),
+        findsNothing,
+      );
+    });
+  }
 
   testWidgets('les conditions renvoient à la politique de remboursement', (
     tester,

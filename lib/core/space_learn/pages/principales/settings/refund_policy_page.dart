@@ -7,10 +7,14 @@ import 'package:space_learn_flutter/core/utils/contact.dart';
 /// (Stepace_learn_web, src/app/politique-de-remboursement/page.tsx).
 ///
 /// Chaque phrase décrit ce que fait le module de remboursement du serveur
-/// (space_learn_livres, modules/remboursement), et rien d'autre. Les règles
-/// que l'équipe n'a pas arrêtées sont signalées comme telles : un délai ou un
-/// seuil annoncé ici et absent du code serait une promesse que personne ne
+/// (space_learn_livres, modules/remboursement), et rien d'autre : un délai ou
+/// un seuil annoncé ici et absent du code serait une promesse que personne ne
 /// tiendrait.
+///
+/// LES ENCARTS « DÉCISION À VALIDER » ONT ÉTÉ RETIRÉS pour la publication en
+/// boutique, à la demande de l'équipe. Les règles qu'ils signalaient ne sont
+/// pas arrêtées pour autant : leur texte est dans l'historique git, et
+/// [DecisionAValider] reste disponible pour les remettre.
 ///
 /// Seuls changent les chemins : « Réglages → Achats » au lieu d'une adresse
 /// de page, et l'adresse de contact au lieu de la page Contact du site.
@@ -79,13 +83,6 @@ class RefundPolicyPage extends StatelessWidget {
                 PuceLegale("Refusé — avec le motif du refus."),
               ],
             ),
-            DecisionAValider(
-              "les conditions d'acceptation d'une demande — délai maximal "
-              "après l'achat, part du livre déjà lue au-delà de laquelle un "
-              "remboursement serait refusé, motifs recevables — ne sont pas "
-              "encore arrêtées. En attendant, chaque demande est étudiée au cas "
-              "par cas.",
-            ),
           ],
         ),
         const SectionLegale(
@@ -108,13 +105,6 @@ class RefundPolicyPage extends StatelessWidget {
               "bibliothèque. Vous pourrez l'acheter de nouveau plus tard si "
               "vous le souhaitez.\n\n"
               "Remboursement partiel : le livre reste dans votre bibliothèque.",
-          enPlus: [
-            DecisionAValider(
-              "le retrait du livre après un remboursement intégral, et son "
-              "maintien après un remboursement partiel, sont la règle appliquée "
-              "aujourd'hui par la plateforme. Elle reste à confirmer.",
-            ),
-          ],
         ),
         const SectionLegale(
           titre: "6. Si le versement n'aboutit pas",
@@ -132,37 +122,16 @@ class RefundPolicyPage extends StatelessWidget {
               "du montant rendu : si l'acheteur récupère la moitié de son "
               "paiement, l'auteur rend la moitié de ce qu'il avait perçu. Il en "
               "est prévenu par une notification.",
-          enPlus: [
-            DecisionAValider(
-              "la répartition de la somme remboursée entre l'auteur et la "
-              "plateforme, et le traitement d'un solde d'auteur qui deviendrait "
-              "négatif, restent à arrêter. La règle proportionnelle ci-dessus "
-              "est celle appliquée aujourd'hui.",
-            ),
-          ],
         ),
         const SectionLegale(
           titre: "8. Délais",
-          enPlus: [
-            DecisionAValider(
-              "aucun délai de traitement n'est encore garanti. Les demandes "
-              "sont traitées dans l'ordre de leur arrivée.",
-            ),
-          ],
+          corps: "Les demandes sont traitées dans l'ordre de leur arrivée.",
         ),
         const SectionLegale(
           titre: "9. Droits légaux",
           corps:
               "La présente politique ne limite aucun des droits que la loi vous "
               "reconnaît en tant que consommateur.",
-          enPlus: [
-            DecisionAValider(
-              "l'existence et les conditions d'un droit de rétractation pour "
-              "l'achat de contenu numérique, selon le pays de résidence de "
-              "l'acheteur, doivent être vérifiées par un conseil juridique "
-              "avant d'être décrites ici.",
-            ),
-          ],
         ),
         const SectionLegale(
           titre: "10. Nous contacter",
