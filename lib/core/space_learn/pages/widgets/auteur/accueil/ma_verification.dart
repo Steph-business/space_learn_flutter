@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:space_learn_flutter/core/themes/app_colors.dart';
 import 'package:space_learn_flutter/core/themes/app_dimensions.dart';
@@ -6,25 +7,26 @@ import 'package:space_learn_flutter/core/themes/app_text_styles.dart';
 import 'package:space_learn_flutter/core/utils/token_storage.dart';
 import 'package:space_learn_flutter/core/space_learn/data/dataServices/editorial_service.dart';
 
-/// LA VÉRIFICATION D'IDENTITÉ, VUE PAR L'AUTEUR.
+/// LA VÉRIFICATION D'IDENTITÉ, VUE PAR L'AUTEUR, EN TÊTE DE SON ACCUEIL.
 ///
 /// CE BLOC NE DEMANDE JAMAIS DE PIÈCE D'IDENTITÉ, et il n'a aucun champ pour
-/// en envoyer une. C'est la décision centrale du dispositif : la plateforme
-/// n'en conserve aucune, parce que la preuve la plus forte existe déjà — un
-/// auteur payé par Mobile Money a été vérifié par l'opérateur, dont c'est le
-/// métier et l'obligation réglementaire.
+/// en envoyer une : la plateforme n'en conserve aucune. Une phrase courte le
+/// dit, pour qu'un auteur n'aille pas en envoyer une par message.
 ///
-/// LE TEXTE LE DIT, ET CE N'EST PAS DE L'ORNEMENT. Quelqu'un à qui l'on
-/// demande de « se faire vérifier » s'attend à devoir envoyer une photo de sa
-/// carte. S'il ne trouve pas le bouton d'envoi, il l'enverra par un message ou
-/// un courriel — et la pièce restera là, dans la boîte de réception de
-/// l'équipe. Toute la décision de ne rien stocker se perdrait ainsi. Le lui
-/// dire d'emblée est donc la partie utile de ce bloc.
+/// ─────────────────────────────────────────────────────────────────────────
+/// IL NE RESTE PAS EN PLACE INDÉFINIMENT.
 ///
-/// IL NE S'AFFICHE PAS QUAND IL N'A RIEN À DIRE. Un auteur vérifié voit une
-/// ligne discrète ; un auteur qui n'a jamais demandé voit l'invitation ; un
-/// auteur en attente voit qu'il n'a rien à faire — ce qui est une information,
-/// pas un vide. Et si le dispositif n'est pas déployé, le bloc disparaît :
+/// L'ancienne version affichait, à chaque ouverture de l'accueil, une carte
+/// de six lignes — y compris quand l'auteur n'avait plus rien à faire (demande
+/// en attente, identité déjà vérifiée). Désormais :
+///
+///   • en attente ou vérifiée : une seule ligne, avec une croix ;
+///   • à demander ou refusée : une carte courte avec le bouton, et une croix ;
+///   • la croix masque le bloc POUR CET ÉTAT. S'il change — demande acceptée,
+///     refusée, retirée — le bloc revient une fois, avec la nouvelle
+///     information. Le choix est gardé sur l'appareil, par compte.
+///
+/// Si le dispositif n'est pas déployé ou ne répond pas, le bloc disparaît :
 /// annoncer une panne à quelqu'un qui n'a rien demandé ne lui apprend rien.
 class MaVerificationAuteur extends StatefulWidget {
   const MaVerificationAuteur({super.key, this.service});
@@ -44,11 +46,21 @@ class _MaVerificationAuteurState extends State<MaVerificationAuteur> {
   String? _echec;
   bool _illisible = false;
 
+  /// L'état pour lequel l'auteur a fermé le bloc, lu sur l'appareil.
+  String? _etatMasque;
+  String _cleMasque = 'verification_masquee';
+
   @override
   void initState() {
     super.initState();
     _charger();
   }
+
+  /// Le nom de l'état, tel que la croix le retient. Une demande jamais faite
+  /// a un état vide sur le serveur : on lui donne un nom pour pouvoir la
+  /// masquer aussi.
+  static String _nomEtat(MaVerification e) =>
+      e.verifiee ? 'verifiee' : (e.etat.isEmpty ? 'aucune' : e.etat);
 
   Future<void> _charger() async {
     try {
@@ -57,11 +69,32 @@ class _MaVerificationAuteurState extends State<MaVerificationAuteur> {
         if (mounted) setState(() => _illisible = true);
         return;
       }
+      final idCompte = await TokenStorage.getUserId();
+      _cleMasque = 'verification_masquee_${idCompte ?? ''}';
+      final prefs = await SharedPreferences.getInstance();
+      final masque = prefs.getString(_cleMasque);
+
       final etat = await _service.maVerification(token);
       if (!mounted) return;
-      setState(() => _etat = etat);
+      setState(() {
+        _etat = etat;
+        _etatMasque = masque;
+      });
     } catch (_) {
       if (mounted) setState(() => _illisible = true);
+    }
+  }
+
+  Future<void> _masquer() async {
+    final etat = _etat;
+    if (etat == null) return;
+    final nom = _nomEtat(etat);
+    setState(() => _etatMasque = nom);
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(_cleMasque, nom);
+    } catch (_) {
+      // Non retenu : le bloc reviendra à la prochaine ouverture, sans plus.
     }
   }
 
@@ -97,180 +130,161 @@ class _MaVerificationAuteurState extends State<MaVerificationAuteur> {
     // L'ABONNEMENT CI-DESSUS EST LA PREMIÈRE LIGNE DU BUILD, et doit le
     // rester : un test du dépôt (coherence_couleurs_test.dart) lit les deux
     // cents premiers caractères qui suivent la signature et échoue s'il ne
-    // l'y trouve pas. Un commentaire placé avant l'appel suffit à le faire
-    // échouer — c'est ce qui vient de se produire.
-    //
-    // Sans cet abonnement, le bloc garde les couleurs du mode où il a été
-    // construit et ne suit pas la bascule clair/sombre. Il vient AVANT le
-    // retour anticipé ci-dessous, sans quoi un bloc qui commence invisible ne
-    // s'abonnerait jamais.
+    // l'y trouve pas. Il vient AVANT les retours anticipés, sans quoi un bloc
+    // qui commence invisible ne s'abonnerait jamais.
 
     final etat = _etat;
     if (_illisible || etat == null) return const SizedBox.shrink();
+    if (_etatMasque == _nomEtat(etat)) return const SizedBox.shrink();
 
-    // VÉRIFIÉ : une ligne, et rien de plus. Il n'a rien à faire.
+    // VÉRIFIÉE : une ligne. Rien à faire.
     if (etat.verifiee) {
-      return Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
-        child: Container(
-          padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(
-            color: AppColors.success.withValues(alpha: 0.08),
-            borderRadius: BorderRadius.circular(AppDimensions.radiusInner),
-            border: Border.all(color: AppColors.success.withValues(alpha: 0.3)),
-          ),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Icon(Icons.verified_rounded, size: 20, color: AppColors.success),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      "Votre identité est vérifiée",
-                      style: AppTextStyles.cardTitle,
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      "Aucune pièce n'est conservée : seule la décision est enregistrée.",
-                      style: AppTextStyles.greyMedium14,
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
+      return _ligne(
+        icone: Icons.verified_rounded,
+        couleur: AppColors.success,
+        titre: "Identité vérifiée",
+        texte: "Aucune pièce n'est conservée.",
       );
     }
 
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
-      child: Container(
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          color: AppColors.cardBackground,
-          borderRadius: BorderRadius.circular(AppDimensions.radiusInner),
-          border: Border.all(color: AppColors.border.withValues(alpha: 0.25)),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Icon(
-                  Icons.verified_user_outlined,
-                  size: 20,
-                  color: AppColors.secondaryVariant,
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        etat.libelle.isNotEmpty
-                            ? etat.libelle
-                            : "Vérification de votre identité",
-                        style: AppTextStyles.cardTitle,
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        etat.phrase.isNotEmpty
-                            ? etat.phrase
-                            : "Faire vérifier votre identité rassure vos lecteurs "
-                                  "et vous distingue d'un compte qui usurperait "
-                                  "votre nom.",
-                        style: AppTextStyles.greyMedium14,
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
+    // EN ATTENTE : une ligne. Rien à faire non plus.
+    if (!etat.peutDemander && etat.motif.isEmpty) {
+      return _ligne(
+        icone: Icons.hourglass_top_rounded,
+        couleur: AppColors.secondaryVariant,
+        titre: "Vérification en cours",
+        texte: "Nous vous répondons dès qu'elle est examinée.",
+      );
+    }
 
-            // LA PHRASE QUI ÉVITE QU'IL ENVOIE SA CARTE PAR UN AUTRE CANAL.
+    // À DEMANDER, OU REFUSÉE : une carte courte, avec le bouton.
+    final refusee = etat.motif.isNotEmpty;
+    return _cadre(
+      couleur: refusee ? AppColors.warning : AppColors.secondaryVariant,
+      enfant: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _entete(
+            icone: refusee
+                ? Icons.info_outline_rounded
+                : Icons.verified_user_outlined,
+            couleur: refusee ? AppColors.warning : AppColors.secondaryVariant,
+            titre: refusee
+                ? "Vérification non accordée"
+                : "Faites vérifier votre identité",
+            texte: refusee
+                ? etat.motif
+                : "Cela rassure vos lecteurs. Aucune pièce d'identité "
+                      "ne vous sera demandée.",
+          ),
+          if (etat.peutDemander) ...[
             const SizedBox(height: 10),
-            Container(
-              padding: const EdgeInsets.only(left: 10),
-              decoration: BoxDecoration(
-                border: Border(
-                  left: BorderSide(
-                    color: AppColors.border.withValues(alpha: 0.3),
-                    width: 2,
-                  ),
+            SizedBox(
+              width: double.infinity,
+              child: ElevatedButton(
+                onPressed: _occupe ? null : _demander,
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AppColors.secondaryVariant,
+                  foregroundColor: AppColors.onAccent,
                 ),
-              ),
-              child: Text(
-                "Nous ne vous demanderons jamais d'envoyer une photo de votre "
-                "pièce d'identité, et nous n'en conservons aucune. Le plus "
-                "souvent, un virement déjà reçu sur votre compte Mobile Money "
-                "suffit — c'est l'opérateur qui a vérifié votre identité. Si un "
-                "échange est nécessaire, nous vous contacterons.",
-                style: AppTextStyles.greyMedium14,
+                child: Text(
+                  _occupe
+                      ? "Enregistrement…"
+                      : etat.demandes > 0
+                      ? "Demander un nouvel examen"
+                      : "Demander la vérification",
+                ),
               ),
             ),
-
-            if (etat.motif.isNotEmpty) ...[
-              const SizedBox(height: 10),
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(
-                  color: AppColors.warning.withValues(alpha: 0.1),
-                  borderRadius: BorderRadius.circular(
-                    AppDimensions.radiusInner,
-                  ),
-                  border: Border.all(
-                    color: AppColors.warning.withValues(alpha: 0.3),
-                  ),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text("Raison", style: AppTextStyles.greyMedium14),
-                    const SizedBox(height: 2),
-                    Text(etat.motif, style: AppTextStyles.greyMedium14),
-                  ],
-                ),
-              ),
-            ],
-
-            if (etat.peutDemander) ...[
-              const SizedBox(height: 12),
-              SizedBox(
-                width: double.infinity,
-                child: ElevatedButton(
-                  onPressed: _occupe ? null : _demander,
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.secondaryVariant,
-                    foregroundColor: AppColors.onAccent,
-                  ),
-                  child: Text(
-                    _occupe
-                        ? "Enregistrement…"
-                        : etat.demandes > 0
-                        ? "Demander un nouvel examen"
-                        : "Demander la vérification",
-                  ),
-                ),
-              ),
-            ],
-
-            if (_echec != null) ...[
-              const SizedBox(height: 8),
-              Text(
-                _echec!,
-                style: AppTextStyles.greyMedium14.copyWith(
-                  color: AppColors.error,
-                ),
-              ),
-            ],
           ],
+          if (_echec != null) ...[
+            const SizedBox(height: 8),
+            Text(
+              _echec!,
+              style: AppTextStyles.greyMedium13.copyWith(
+                color: AppColors.error,
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  /// Une seule ligne : icône, titre, phrase courte, croix.
+  Widget _ligne({
+    required IconData icone,
+    required Color couleur,
+    required String titre,
+    required String texte,
+  }) {
+    return _cadre(
+      couleur: couleur,
+      enfant: _entete(
+        icone: icone,
+        couleur: couleur,
+        titre: titre,
+        texte: texte,
+      ),
+    );
+  }
+
+  Widget _entete({
+    required IconData icone,
+    required Color couleur,
+    required String titre,
+    required String texte,
+  }) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(top: 2),
+          child: Icon(icone, size: 20, color: couleur),
         ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(titre, style: AppTextStyles.cardTitle),
+              const SizedBox(height: 2),
+              Text(texte, style: AppTextStyles.greyMedium13),
+            ],
+          ),
+        ),
+        // La croix : masque le bloc pour cet état.
+        Semantics(
+          button: true,
+          label: "Masquer",
+          child: InkWell(
+            onTap: _masquer,
+            borderRadius: BorderRadius.circular(AppDimensions.radiusPill),
+            child: Padding(
+              padding: const EdgeInsets.all(4),
+              child: Icon(
+                Icons.close_rounded,
+                size: 18,
+                color: AppColors.textSecondary,
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _cadre({required Color couleur, required Widget enfant}) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(14, 12, 8, 12),
+        decoration: BoxDecoration(
+          color: couleur.withValues(alpha: 0.07),
+          borderRadius: BorderRadius.circular(AppDimensions.radiusInner),
+          border: Border.all(color: couleur.withValues(alpha: 0.25)),
+        ),
+        child: enfant,
       ),
     );
   }
