@@ -28,4 +28,9 @@
 /// plusieurs endroits avait déjà divergé là-bas — deux domaines, deux boîtes,
 /// et une personne qui écrivait à celle qu'elle avait lue n'atteignait pas
 /// forcément quelqu'un. Le jour où elle change, elle change ici.
-const String adresseContact = 'contact@spacelearn.com';
+///
+/// DÉCEMBRE 2026 : la boîte est `contact@spacelearn.store`, sur le domaine du
+/// service. C'est aussi l'adresse qui ENVOIE les codes de vérification
+/// (SMTP_USERNAME de space_learn_auth) : la personne qui écrit à l'adresse vue
+/// dans l'application répond donc à celle dont elle a reçu son code.
+const String adresseContact = 'contact@spacelearn.store';

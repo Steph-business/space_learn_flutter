@@ -108,7 +108,7 @@ class ApiClient extends http.BaseClient {
   /// expiré. Reconnectez-vous. » couvre tout ce qu'il y a à en dire. Le 403,
   /// lui, dit que le COMPTE est fermé — archivé, suspendu, supprimé — et le
   /// serveur y écrit désormais la raison ET l'adresse où écrire :
-  /// « Ce compte n'est plus actif. Écrivez à contact@spacelearn.com depuis
+  /// « Ce compte n'est plus actif. Écrivez à contact@spacelearn.store depuis
   /// l'adresse de ce compte. » (space_learn_auth, controllers/refresh.go).
   ///
   /// Les deux étaient rangés ensemble sous [Renouvellement.refuse] et sortaient

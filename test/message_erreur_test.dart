@@ -172,7 +172,7 @@ void main() {
       const compteFerme =
           "Ce compte a été fermé le 12/03/2026 et ne peut plus être rouvert "
           "ici : le délai pour annuler est écoulé, ou l'administration l'a "
-          "exclu. Écrivez à contact@spacelearn.com.";
+          "exclu. Écrivez à contact@spacelearn.store.";
       // space_learn_auth, controllers/login.go — 403 de compte non vérifié
       // quand la cadence vient de retenir un envoi.
       const codeDejaParti =
