@@ -1,5 +1,6 @@
 package store.spacelearn.app
 
+import android.content.pm.ApplicationInfo
 import android.os.Bundle
 import android.view.WindowManager
 import com.ryanheise.audioservice.AudioServiceActivity
@@ -85,9 +86,20 @@ class MainActivity : AudioServiceActivity() {
      * ═════════════════════════════════════════════════════════════════════════
      * iOS N'A AUCUN ÉQUIVALENT. Voir ios/Runner/AppDelegate.swift : là-bas, une
      * capture ne peut pas être empêchée, seulement détectée après coup.
+     *
+     * ═════════════════════════════════════════════════════════════════════════
+     * SAUF DANS LA VERSION DE TEST (debug). Les captures de la fiche Play Store
+     * et du support doivent pouvoir se faire ; une version debug n'est jamais
+     * publiée. Le test lit le drapeau `debuggable` de l'application, que
+     * Gradle pose en debug et retire en release : la version de production
+     * garde le blocage, sans BuildConfig à activer.
      */
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+
+        val versionDeTest =
+            (applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0
+        if (versionDeTest) return
 
         // Posé APRÈS `super.onCreate` : c'est lui qui crée la fenêtre dont on
         // règle ici le drapeau. Avant, `window` n'existe pas encore.
