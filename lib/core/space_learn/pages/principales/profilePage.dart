@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:space_learn_flutter/core/themes/app_dimensions.dart';
+import 'package:space_learn_flutter/core/utils/sexe.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:image_picker/image_picker.dart';
 
@@ -73,7 +74,9 @@ class _ProfilePageState extends State<ProfilePage> {
   String? _selectedGender;
   String? _selectedAgeRange;
 
-  final List<String> _genders = ["Homme", "Femme", "Autre", "Ne pas spécifier"];
+  // Les choix vivent dans utils/sexe.dart : le serveur borne ce champ à 15
+  // caractères, et « Ne pas spécifier » (16) empêchait d'enregistrer le profil.
+  final List<String> _genders = choixDeSexe;
   final List<String> _ageRanges = [
     "Moins de 18 ans",
     "18 à 25 ans",
