@@ -30,7 +30,6 @@ import 'package:space_learn_flutter/core/space_learn/pages/principales/ecrivain/
 import 'package:space_learn_flutter/core/space_learn/pages/principales/ecrivain/statistiques_livre_page.dart';
 import 'package:space_learn_flutter/core/utils/message_erreur.dart';
 import 'package:space_learn_flutter/core/utils/image_reseau.dart';
-import 'package:space_learn_flutter/core/utils/acquisition.dart';
 import 'package:space_learn_flutter/core/space_learn/pages/principales/remboursements/demander_remboursement_page.dart';
 
 class BookDetailPage extends StatefulWidget {
@@ -91,7 +90,6 @@ class _BookDetailPageState extends State<BookDetailPage> {
   bool _isAuthorOfThisBook = false;
   UserModel? _currentUser;
   bool _acquisitionEnCours = false;
-  bool _paiementEnCours = false;
   bool _isDescriptionExpanded = false;
 
   /// Un livre a prix nul.
@@ -134,7 +132,7 @@ class _BookDetailPageState extends State<BookDetailPage> {
       ? (_sessionExpiree
             ? "Votre session a expiré — reconnectez-vous pour accéder à ce livre."
             : "Vérification de votre bibliothèque impossible — appuyez pour réessayer.")
-      : "Contenu verrouillé - Achetez le livre pour lire la suite.";
+      : "Ce chapitre ne fait pas partie de l'extrait.";
 
   /// La réponse à un appui quand la possession est incertaine : relancer la
   /// vérification, ou dire que la session est finie. Jamais ouvrir un paiement.
@@ -544,19 +542,6 @@ class _BookDetailPageState extends State<BookDetailPage> {
     return index < 1;
   }
 
-  /// Formate le prix proprement avec espace des milliers pour prévenir tout décalage
-  String _formatPrix(int prix) {
-    if (prix <= 0) return "Gratuit";
-    final str = prix.toString();
-    final buffer = StringBuffer();
-    for (int i = 0; i < str.length; i++) {
-      if (i > 0 && (str.length - i) % 3 == 0) {
-        buffer.write(' ');
-      }
-      buffer.write(str[i]);
-    }
-    return "${buffer.toString()} FCFA";
-  }
 
   Future<void> _loadReviews() async {
     try {
@@ -2040,101 +2025,13 @@ class _BookDetailPageState extends State<BookDetailPage> {
                           ? Column(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                Row(
-                                  children: [
-                                    Flexible(
-                                      child: Column(
-                                        mainAxisSize: MainAxisSize.min,
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.start,
-                                        children: [
-                                          Text(
-                                            "PRIX EBOOK",
-                                            style: GoogleFonts.poppins(
-                                              color: AppColors.textSecondary,
-                                              fontSize: 10,
-                                              fontWeight: FontWeight.w600,
-                                              letterSpacing: 0.5,
-                                            ),
-                                          ),
-                                          FittedBox(
-                                            fit: BoxFit.scaleDown,
-                                            alignment: Alignment.centerLeft,
-                                            child: Text(
-                                              _formatPrix(book.prix),
-                                              style: AppTextStyles.heroTitle22,
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                    const SizedBox(width: 16),
-                                    Expanded(
-                                      child: SizedBox(
-                                        height: 50,
-                                        child: ElevatedButton(
-                                          onPressed: _paiementEnCours
-                                              ? null
-                                              : () => _obtenirLOuvrage(book),
-                                          style: ElevatedButton.styleFrom(
-                                            backgroundColor:
-                                                AppColors.secondary,
-                                            foregroundColor: AppColors.onAccent,
-                                            disabledBackgroundColor: AppColors
-                                                .secondary
-                                                .withValues(alpha: 0.6),
-                                            elevation: 0,
-                                            shape: RoundedRectangleBorder(
-                                              borderRadius:
-                                                  BorderRadius.circular(
-                                                    AppDimensions.radiusInner,
-                                                  ),
-                                            ),
-                                          ),
-                                          child: _paiementEnCours
-                                              ? SizedBox(
-                                                  height: 20,
-                                                  width: 20,
-                                                  child:
-                                                      CircularProgressIndicator(
-                                                        strokeWidth: 2,
-                                                        color:
-                                                            AppColors.onAccent,
-                                                      ),
-                                                )
-                                              : Row(
-                                                  mainAxisAlignment:
-                                                      MainAxisAlignment.center,
-                                                  mainAxisSize:
-                                                      MainAxisSize.min,
-                                                  children: [
-                                                    Icon(
-                                                      Icons.shopping_bag,
-                                                      size: 18,
-                                                    ),
-                                                    SizedBox(width: 6),
-                                                    Flexible(
-                                                      child: Text(
-                                                        'Obtenir',
-                                                        overflow: TextOverflow
-                                                            .ellipsis,
-                                                        style:
-                                                            GoogleFonts.poppins(
-                                                              fontSize: 14,
-                                                              fontWeight:
-                                                                  FontWeight
-                                                                      .w600,
-                                                            ),
-                                                      ),
-                                                    ),
-                                                  ],
-                                                ),
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                                SizedBox(height: 12),
+                                // PLUS DE PRIX NI DE BOUTON D'ACHAT DANS L'APPLICATION.
+                                //
+                                // Google Play refuse qu'une application vende du contenu
+                                // numérique hors de son système de facturation, ou y
+                                // renvoie. L'achat se fait sur le site ; ici, on lit
+                                // l'extrait, et l'ouvrage acheté apparaît de lui-même
+                                // dans la bibliothèque (même compte).
                                 () {
                                   final bool hasExtrait = _hasExtraitAvailable(
                                     book,
@@ -2692,23 +2589,26 @@ class _BookDetailPageState extends State<BookDetailPage> {
     );
   }
 
-  /// Dit où s'obtient l'ouvrage, au lieu de l'encaisser.
+  /// L'appui sur un chapitre que le lecteur ne peut pas lire.
   ///
-  /// CETTE MÉTHODE OUVRAIT CINETPAY dans une vue intégrée : elle créait la
-  /// transaction, suivait le retour de l'opérateur, puis déverrouillait le
-  /// livre. Le paiement se fait désormais sur le site ; le téléphone sert à
-  /// lire ce que l'on possède, et une application qui renverrait vers un
-  /// paiement extérieur se ferait refuser par l'App Store (règle 3.1.1).
+  /// L'APPLICATION NE VEND RIEN ET NE RENVOIE VERS AUCUN PAIEMENT. Google Play
+  /// et l'App Store refusent qu'une application vende du contenu numérique
+  /// hors de leur facturation, ou y conduise — y compris par une phrase qui
+  /// donne l'adresse du site. L'achat se fait sur le site ; l'ouvrage apparaît
+  /// ensuite de lui-même dans la bibliothèque, le compte étant le même.
   ///
-  /// Le livre GRATUIT, lui, n'a jamais rien eu à voir avec le paiement : il
-  /// s'ajoute à la bibliothèque comme avant.
+  /// Le livre GRATUIT, lui, s'ajoute à la bibliothèque comme avant. Pour un
+  /// livre payant, on dit seulement que ce passage n'est pas dans l'extrait.
   Future<void> _obtenirLOuvrage(BookModel book) async {
     if (book.prix <= 0) {
       await _lireGratuitement();
       return;
     }
     if (!mounted) return;
-    await direOuObtenirLOuvrage(context);
+    AppNotifications.showSnackBar(
+      context,
+      message: "Ce chapitre ne fait pas partie de l'extrait.",
+    );
   }
 
   Future<void> _lireGratuitement() async {

@@ -25,7 +25,6 @@ import 'package:space_learn_flutter/core/space_learn/data/dataServices/partageSe
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../../data/dataServices/readingSettingsService.dart';
 import '../../../data/dataServices/reading_time_storage.dart';
-import 'package:space_learn_flutter/core/utils/acquisition.dart';
 import 'package:space_learn_flutter/core/space_learn/data/dataServices/bookService.dart';
 import 'package:space_learn_flutter/core/services/lecture_audio_handler.dart';
 import 'package:space_learn_flutter/core/utils/message_erreur.dart';
@@ -907,21 +906,12 @@ class _ReadingPageState extends State<ReadingPage> with WidgetsBindingObserver {
 
   /// La fin de l'extrait, et ce qu'on peut en faire.
   ///
-  /// C'etait un AlertDialog avec ses deux boutons en ligne. « Acheter l'œuvre »
-  /// est long : sur un ecran etroit il sortait du cadre, et l'action la plus
-  /// importante de cet ecran s'affichait tronquee. AlertDialog ne replie ses
-  /// actions qu'en dernier recours, et sans maitrise de leur largeur.
-  ///
-  /// Un Dialog compose a la main les pose donc pleine largeur, empilees :
-  /// l'achat d'abord, puis la sortie. Le prix figure sur le bouton — c'est la
-  /// question que se pose le lecteur a cet instant, et l'obliger a fermer pour
-  /// aller la chercher ailleurs coute une vente.
+  /// AUCUN PRIX NI BOUTON D'ACHAT : l'application ne vend rien et ne renvoie
+  /// vers aucun paiement (règles de Google Play et de l'App Store sur le
+  /// contenu numérique). La fenêtre dit que l'extrait est fini, et se ferme.
+  /// L'achat se fait sur le site ; l'ouvrage apparaît ensuite de lui-même
+  /// dans la bibliothèque.
   void _showExtraitLimitDialog() {
-    final prix = widget.book['prix'] ?? widget.book['price'];
-    final prixTexte = (prix is num && prix > 0)
-        ? "Acheter — $prix FCFA"
-        : "Acheter l'œuvre";
-
     showDialog(
       context: context,
       barrierDismissible: true,
@@ -968,8 +958,7 @@ class _ReadingPageState extends State<ReadingPage> with WidgetsBindingObserver {
                 // en compte dix, et ce nombre reste reglable : l'ecrire ici le
                 // condamne a vieillir en silence.
                 Text(
-                  "Vous avez lu tout l'extrait offert. La suite vous attend "
-                  "dans l'œuvre complète.",
+                  "Vous avez lu tout l'extrait offert de cet ouvrage.",
                   textAlign: TextAlign.center,
                   style: GoogleFonts.poppins(
                     color: AppColors.textSecondary,
@@ -981,10 +970,7 @@ class _ReadingPageState extends State<ReadingPage> with WidgetsBindingObserver {
                 SizedBox(
                   height: 50,
                   child: ElevatedButton(
-                    onPressed: () {
-                      Navigator.pop(context);
-                      _obtenirLOuvrage();
-                    },
+                    onPressed: () => Navigator.pop(context),
                     style: ElevatedButton.styleFrom(
                       backgroundColor: AppColors.primary,
                       foregroundColor: AppColors.onAccent,
@@ -996,7 +982,7 @@ class _ReadingPageState extends State<ReadingPage> with WidgetsBindingObserver {
                       ),
                     ),
                     child: Text(
-                      prixTexte,
+                      "Fermer",
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: GoogleFonts.poppins(
@@ -1006,38 +992,12 @@ class _ReadingPageState extends State<ReadingPage> with WidgetsBindingObserver {
                     ),
                   ),
                 ),
-                const SizedBox(height: 4),
-                TextButton(
-                  onPressed: () => Navigator.pop(context),
-                  child: Text(
-                    "Continuer sans acheter",
-                    style: GoogleFonts.poppins(
-                      color: AppColors.textSecondary,
-                      fontSize: 13,
-                      fontWeight: FontWeight.w500,
-                    ),
-                  ),
-                ),
               ],
             ),
           ),
         );
       },
     );
-  }
-
-  /// Même règle que sur la fiche du livre : on dit où s'obtient l'ouvrage,
-  /// on ne l'encaisse plus. Voir `direOuObtenirLOuvrage`.
-  Future<void> _obtenirLOuvrage() async {
-    final rawPrix = widget.book['prix'];
-    final double amount = (rawPrix is num)
-        ? rawPrix.toDouble()
-        : double.tryParse(rawPrix?.toString() ?? '0') ?? 0.0;
-
-    // Un extrait d'ouvrage gratuit n'a rien à faire acquérir.
-    if (amount <= 0) return;
-    if (!mounted) return;
-    await direOuObtenirLOuvrage(context);
   }
 
   /// Pose ou retire le marque-page de la page courante.

@@ -1,11 +1,15 @@
-// L'ACHAT A QUITTÉ L'APPLICATION : le paiement se fait sur le site.
+// L'APPLICATION NE VEND RIEN, ET NE RENVOIE VERS AUCUN PAIEMENT.
 //
-// Ce que ce test tient, et qui a une conséquence commerciale autant que
-// technique : la fiche d'un ouvrage qu'on ne possède pas ne doit plus ouvrir
-// de parcours de paiement. Elle DIT où l'ouvrage s'obtient — l'adresse en
-// toutes lettres, sans lien à toucher, parce qu'une application qui renvoie
-// vers un paiement extérieur pour du contenu numérique se fait refuser par
-// l'App Store (règle 3.1.1).
+// Google Play refuse qu'une application vende du contenu numérique hors de
+// sa facturation, ou y conduise — par un bouton, un lien, ou même une phrase
+// qui donne l'adresse du site où payer. L'achat se fait sur le site ; sur le
+// téléphone, on lit l'extrait, et l'ouvrage acheté apparaît de lui-même dans
+// la bibliothèque (même compte).
+//
+// Ce test tient la fiche d'un livre payant : pas de prix, pas de bouton
+// d'achat, pas d'adresse du site, pas d'écran de paiement — l'extrait reste.
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -14,8 +18,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:space_learn_flutter/core/space_learn/data/model/book_model.dart';
 import 'package:space_learn_flutter/core/space_learn/pages/principales/cinetpay_webview_page.dart';
 import 'package:space_learn_flutter/core/space_learn/pages/widgets/details/book_detail_page.dart';
+import 'package:space_learn_flutter/core/space_learn/pages/widgets/lecteur/boutique/livre_card.dart';
 import 'package:space_learn_flutter/core/themes/app_theme.dart';
-import 'package:space_learn_flutter/core/utils/acquisition.dart';
 
 void main() {
   setUp(() {
@@ -38,47 +42,41 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
   }
 
-  testWidgets('un ouvrage payant renvoie au site, sans écran de paiement', (
+  testWidgets('un livre payant : ni prix, ni bouton d\'achat, ni adresse', (
     tester,
   ) async {
     await rendre(tester, BookDetailPage(book: livre(prix: 2500)));
 
-    final bouton = find.text('Obtenir');
-    expect(
-      bouton,
-      findsOneWidget,
-      reason: 'le bouton « Acheter » a changé de sens',
-    );
-
-    await tester.tap(bouton);
-    await tester.pumpAndSettle();
-
-    // Ce que la fenêtre dit…
-    expect(find.textContaining(adresseDuSite), findsOneWidget);
-    expect(
-      find.textContaining('bibliothèque'),
-      findsWidgets,
-      reason: 'elle doit dire la suite : le livre arrive ici tout seul',
-    );
-
-    // … et ce qu'elle ne fait pas.
-    expect(
-      find.byType(CinetpayWebViewPage),
-      findsNothing,
-      reason: 'aucun parcours de paiement ne doit s’ouvrir depuis le téléphone',
-    );
+    for (final interdit in ['Obtenir', 'Acheter', 'PRIX EBOOK']) {
+      expect(find.textContaining(interdit), findsNothing, reason: interdit);
+    }
+    expect(find.textContaining('FCFA'), findsNothing);
+    expect(find.textContaining('spacelearn.store'), findsNothing);
+    expect(find.byType(CinetpayWebViewPage), findsNothing);
   });
 
-  testWidgets('un ouvrage gratuit ne passe pas par cette fenêtre', (
+  testWidgets('un livre gratuit s\'ouvre, sans bouton d\'achat', (
     tester,
   ) async {
     await rendre(tester, BookDetailPage(book: livre(prix: 0)));
 
-    expect(
-      find.text('Obtenir'),
-      findsNothing,
-      reason: 'un livre gratuit s’ouvre, il ne s’acquiert pas',
-    );
-    expect(find.textContaining(adresseDuSite), findsNothing);
+    expect(find.text('Obtenir'), findsNothing);
+    expect(find.textContaining('FCFA'), findsNothing);
+  });
+
+  test('le catalogue ne montre pas de prix', () {
+    expect(LivreCard.formatPrix(0), 'Gratuit');
+    expect(LivreCard.formatPrix(2500), 'Extrait gratuit');
+  });
+
+  test('le nom sous l\'icône est « Space Learn »', () {
+    final manifeste = File(
+      'android/app/src/main/AndroidManifest.xml',
+    ).readAsStringSync();
+    expect(manifeste, contains('android:label="Space Learn"'));
+
+    final plist = File('ios/Runner/Info.plist').readAsStringSync();
+    expect(plist, isNot(contains('space_learn_flutter')));
+    expect(plist, isNot(contains('Space Learn Flutter')));
   });
 }

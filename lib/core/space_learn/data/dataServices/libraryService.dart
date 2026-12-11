@@ -3,7 +3,6 @@ import 'package:http/http.dart' as http;
 import '../../../services/api_client.dart';
 import '../../../utils/api_routes.dart';
 import '../model/library_model.dart';
-import 'package:space_learn_flutter/core/utils/acquisition.dart';
 import 'package:space_learn_flutter/core/utils/message_erreur.dart';
 
 class LibraryService {
@@ -46,7 +45,7 @@ class LibraryService {
     // Les deux refus que le lecteur peut comprendre, dits dans ses mots.
     if (response.statusCode == 402) {
       throw Exception(
-        "Ce livre n'est pas gratuit : il s'obtient sur $adresseDuSite.",
+        "Ce livre n'est pas gratuit : seul son extrait se lit ici.",
       );
     }
     if (response.statusCode == 404) {

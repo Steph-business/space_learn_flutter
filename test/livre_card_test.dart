@@ -97,11 +97,14 @@ void main() {
     expect(find.textContaining('FCFA'), findsNothing);
   });
 
-  testWidgets('un livre payant affiche son prix, sans étiquette', (
+  // L'application ne vend pas (règle Google Play) : un livre payant
+  // s'annonce par son extrait, jamais par un prix qu'on ne peut pas payer ici.
+  testWidgets('un livre payant annonce son extrait, pas de prix', (
     tester,
   ) async {
     await poser(tester, livre(prix: 5000), largeur: 160);
     expect(find.text('GRATUIT'), findsNothing);
-    expect(find.text('5000 FCFA'), findsOneWidget);
+    expect(find.textContaining('FCFA'), findsNothing);
+    expect(find.text('Extrait gratuit'), findsOneWidget);
   });
 }

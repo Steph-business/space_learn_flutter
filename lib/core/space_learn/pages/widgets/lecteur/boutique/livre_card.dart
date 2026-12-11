@@ -59,9 +59,17 @@ class LivreCard extends StatelessWidget {
 
   bool get _estGratuit => book.prix <= 0;
 
+  /// CE QUE L'APPLICATION DIT DU PRIX : rien, au-delà de « gratuit ».
+  ///
+  /// L'application ne vend pas : l'achat se fait sur le site, et Google Play
+  /// refuse qu'une application vende du contenu numérique hors de sa
+  /// facturation, ou y conduise. Afficher un prix qu'on ne peut pas payer
+  /// ici serait une invitation à l'acheter ailleurs. Un livre payant
+  /// s'annonce donc par ce qu'on peut y faire dans l'application : lire
+  /// son extrait.
   static String formatPrix(int prix) {
     if (prix <= 0) return "Gratuit";
-    return "$prix FCFA";
+    return "Extrait gratuit";
   }
 
   @override

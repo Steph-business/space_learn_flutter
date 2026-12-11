@@ -440,7 +440,7 @@ class _AuthorProfilePageState extends State<AuthorProfilePage> {
                           style: AppTextStyles.cardTitle,
                         ),
                         Text(
-                          book.prix == 0 ? "Gratuit" : "${book.prix}FCFA",
+                          book.prix <= 0 ? "Gratuit" : "Extrait gratuit",
                           style: GoogleFonts.poppins(
                             color: AppColors.accentInk,
                             fontSize: 12,
