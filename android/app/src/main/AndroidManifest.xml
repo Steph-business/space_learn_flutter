@@ -54,7 +54,7 @@
       plus simple et ne coûte rien à personne.
     -->
     <application
-        android:label="space_learn_flutter"
+        android:label="Space Learn"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher"
         android:allowBackup="false"
